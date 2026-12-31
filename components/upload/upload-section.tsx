@@ -1,209 +1,132 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { FileDropzone } from './file-dropzone';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import apiClient from '@/lib/api-client';
-import { type ComprobanteFormData } from '@/shared/schemas/comprobante.schema';
+import { useDropzone } from 'react-dropzone';
 import { toast } from 'sonner';
-import { X } from 'lucide-react';
-import type { ArchivosProgreso } from '@/components/forms/comprobante-checklist';
+import { cn } from '@/lib/utils';
 
-interface UploadSectionProps {
-  formData: ComprobanteFormData;
-  /** Avisa qué archivos ya están elegidos (para la lista «Qué falta para enviar»). */
-  onProgress?: (p: ArchivosProgreso) => void;
+/** Archivos elegidos por el usuario. Viven en la página para que la lista lateral y el botón de envío los vean. */
+export interface ArchivosElegidos {
+  factura: File | null;
+  xml: File | null;
+  guia: File[];
+  ordenCompra: File | null;
 }
 
-const GUIA_ACCEPT = {
-  'application/pdf': ['.pdf'],
-  'image/jpeg': ['.jpg', '.jpeg'],
-  'image/png': ['.png'],
-};
+export const ARCHIVOS_VACIOS: ArchivosElegidos = { factura: null, xml: null, guia: [], ordenCompra: null };
 
-const ORDEN_COMPRA_ACCEPT = {
-  'application/pdf': ['.pdf'],
-  'image/jpeg': ['.jpg', '.jpeg'],
-  'image/png': ['.png'],
-};
+const PDF = { 'application/pdf': ['.pdf'] };
+const XML = { 'application/xml': ['.xml'], 'text/xml': ['.xml'] };
+const PDF_O_FOTO = { 'application/pdf': ['.pdf'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'] };
 
-function ClearButton({ label, onClick }: { label: string; onClick: () => void }) {
+interface Props {
+  /** true hasta que SUNAT responda: las casillas se ven pero no se pueden usar. */
+  bloqueado: boolean;
+  requiereGuia: boolean;
+  archivos: ArchivosElegidos;
+  onChange: (a: ArchivosElegidos) => void;
+}
+
+interface FilaProps {
+  label: string;
+  accept: Record<string, string[]>;
+  files: File[];
+  multiple?: boolean;
+  noAplica?: boolean;
+  bloqueado: boolean;
+  onAdd: (files: File[]) => void;
+  onRemove: (index: number) => void;
+}
+
+function Fila({ label, accept, files, multiple, noAplica, bloqueado, onAdd, onRemove }: FilaProps) {
+  const hecho = files.length > 0;
+  const off = bloqueado || !!noAplica;
+  const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
+    accept,
+    maxFiles: multiple ? 10 : 1,
+    multiple: !!multiple,
+    noClick: true,
+    noKeyboard: true,
+    disabled: off,
+    onDrop: onAdd,
+    onDropRejected: () => toast.error('Tipo de archivo no permitido para esta casilla'),
+  });
+
+  const tag = noAplica ? 'no aplica' : hecho ? 'subido' : 'obligatorio';
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="mt-1.5 inline-flex items-center gap-1 rounded text-xs text-muted-foreground transition-colors hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+    <div
+      {...getRootProps()}
+      className={cn(
+        'flex flex-wrap items-center gap-3 border-t border-border py-3 transition-colors',
+        off && 'opacity-55',
+        isDragActive && 'bg-brand/5',
+      )}
     >
-      <X className="h-3.5 w-3.5" />
-      Quitar archivo
-    </button>
+      <input {...getInputProps({ 'aria-label': label })} />
+      <div className="min-w-[12rem] flex-1">
+        <p className="font-medium">
+          {label}{' '}
+          <span className={cn('text-xs font-semibold', noAplica ? 'text-muted-foreground' : hecho ? 'text-success' : 'text-warning-strong')}>· {tag}</span>
+        </p>
+        {hecho ? (
+          <ul className="mt-0.5 space-y-0.5">
+            {files.map((f, i) => (
+              <li key={`${f.name}-${i}`} className="flex items-center gap-2 font-mono text-sm text-muted-foreground">
+                <span className="truncate">{f.name}</span>
+                {(multiple || files.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(i)}
+                    aria-label={`Quitar ${f.name}`}
+                    className="shrink-0 cursor-pointer font-sans text-xs underline underline-offset-2 hover:text-destructive"
+                  >
+                    Quitar
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-0.5 font-mono text-sm text-muted-foreground">
+            {noAplica ? 'No se pide para este tipo de operación' : bloqueado ? 'Disponible después de validar con SUNAT' : 'Arrastra el archivo o elige uno'}
+          </p>
+        )}
+        {multiple && files.length > 1 && <p className="mt-1 text-xs text-muted-foreground">Se unirán en un solo PDF al enviar.</p>}
+      </div>
+      {!noAplica && (!hecho || multiple) && (
+        <button
+          type="button"
+          onClick={open}
+          disabled={off}
+          className="h-9 cursor-pointer rounded-lg border border-input bg-card px-3.5 text-sm font-medium transition-colors hover:bg-muted disabled:cursor-not-allowed"
+        >
+          {hecho ? 'Agregar otro' : 'Elegir archivo'}
+        </button>
+      )}
+    </div>
   );
 }
 
-export function UploadSection({ formData, onProgress }: UploadSectionProps) {
-  const router = useRouter();
-  const requiereGuia = formData.tipoFactura !== 'SERVICIO_SIN_GUIA';
-
-  const [factura, setFactura] = useState<File | null>(null);
-  const [xml, setXml] = useState<File | null>(null);
-  const [guia, setGuia] = useState<File[]>([]);
-  const [ordenCompra, setOrdenCompra] = useState<File | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-
-  const hayFactura = !!factura;
-  const hayXml = !!xml;
-  const hayGuia = guia.length > 0;
-  const hayOrden = !!ordenCompra;
-  useEffect(() => {
-    onProgress?.({ factura: hayFactura, xml: hayXml, guia: hayGuia, ordenCompra: hayOrden, requiereGuia });
-  }, [hayFactura, hayXml, hayGuia, hayOrden, requiereGuia, onProgress]);
-
-  const removeGuiaFile = (index: number) => {
-    setGuia((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const missing = [
-    !factura && 'Factura',
-    !xml && 'XML',
-    requiereGuia && guia.length === 0 && 'Guía',
-    !ordenCompra && 'Orden de Compra',
-  ].filter(Boolean) as string[];
-  const total = requiereGuia ? 4 : 3;
-  const done = total - missing.length;
-
-  const allReady = !!factura && !!xml && !!ordenCompra && (!requiereGuia || guia.length > 0);
-
-  const handleSubmit = async () => {
-    if (!allReady || submitting) return;
-    setSubmitting(true);
-
-    try {
-      const body = new FormData();
-      body.append('data', JSON.stringify(formData));
-      body.append('factura', factura!);
-      body.append('xml', xml!);
-      guia.forEach((f) => body.append('guia', f));
-      body.append('ordenCompra', ordenCompra!);
-
-      // fetch() nativo, no axios: axios (empaquetado por Next.js/Webpack en este
-      // proyecto) termina serializando el FormData como JSON en vez de mandarlo
-      // como multipart — bug conocido de axios con ciertos bundlers.
-      const res = await fetch(`${apiClient.defaults.baseURL}/api/comprobantes`, {
-        method: 'POST',
-        credentials: 'include',
-        body,
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.message || `Error ${res.status}`);
-
-      if (data.success === true) {
-        toast.success('Comprobante registrado y validado con SUNAT');
-      } else if (data.success === false) {
-        toast.warning(data.message || 'Comprobante registrado, pero no se pudo validar con SUNAT');
-      } else {
-        toast.info(data.message || 'Comprobante registrado. Se validará cuando SUNAT esté disponible.');
-      }
-      router.push('/comprobantes');
-    } catch (error: any) {
-      toast.error(error.message || 'Error al registrar el comprobante');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+/** Parte 3 del formulario: los cuatro documentos. */
+export function DocumentosSection({ bloqueado, requiereGuia, archivos, onChange }: Props) {
+  const set = (parcial: Partial<ArchivosElegidos>) => onChange({ ...archivos, ...parcial });
   return (
-    <Card id="tour-upload">
-      <CardHeader>
-        <CardTitle>Adjuntar Archivos del Comprobante</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Los archivos son obligatorios y el comprobante recién se guarda cuando envías todo junto — así se evitan registros duplicados o incompletos.
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div>
-            <FileDropzone
-              label="Factura (PDF)"
-              accept={{ 'application/pdf': ['.pdf'] }}
-              onDrop={(files) => setFactura(files[0])}
-              uploaded={!!factura}
-              fileName={factura?.name}
-            />
-            {factura && <ClearButton label="Quitar Factura" onClick={() => setFactura(null)} />}
-          </div>
-
-          <div>
-            <FileDropzone
-              label="XML"
-              accept={{ 'application/xml': ['.xml'], 'text/xml': ['.xml'] }}
-              onDrop={(files) => setXml(files[0])}
-              uploaded={!!xml}
-              fileName={xml?.name}
-            />
-            {xml && <ClearButton label="Quitar XML" onClick={() => setXml(null)} />}
-          </div>
-
-          <div className="space-y-2">
-            {requiereGuia ? (
-              <FileDropzone
-                label={guia.length > 0 ? `Guía (${guia.length} archivo${guia.length > 1 ? 's' : ''})` : 'Guía (PDF o fotos — puedes subir varios)'}
-                accept={GUIA_ACCEPT}
-                maxFiles={10}
-                onDrop={(files) => setGuia((prev) => [...prev, ...files])}
-                uploaded={guia.length > 0}
-              />
-            ) : (
-              <div className="border-2 border-dashed rounded-lg p-6 text-center text-sm text-muted-foreground bg-muted/20">
-                No se requiere guía para &quot;Servicio (sin guía)&quot;
-              </div>
-            )}
-            {guia.length > 0 && (
-              <ul className="space-y-1">
-                {guia.map((f, i) => (
-                  <li key={`${f.name}-${i}`} className="flex items-center justify-between text-xs bg-muted/50 rounded px-2 py-1">
-                    <span className="truncate">{f.name}</span>
-                    <button type="button" onClick={() => removeGuiaFile(i)} aria-label={`Quitar ${f.name}`} className="text-muted-foreground hover:text-destructive shrink-0 ml-2">
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {guia.length > 1 && (
-              <p className="text-xs text-muted-foreground">Se unirán en un solo PDF al registrar el comprobante.</p>
-            )}
-          </div>
-
-          <div>
-            <FileDropzone
-              label="Orden de Compra"
-              accept={ORDEN_COMPRA_ACCEPT}
-              onDrop={(files) => setOrdenCompra(files[0])}
-              uploaded={!!ordenCompra}
-              fileName={ordenCompra?.name}
-            />
-            {ordenCompra && <ClearButton label="Quitar Orden de Compra" onClick={() => setOrdenCompra(null)} />}
-          </div>
-        </div>
-
-        <div className="space-y-2 lg:hidden">
-          <p className="text-sm text-muted-foreground" role="status">
-            <span className="font-medium text-foreground">{done} de {total} archivos</span>
-            {missing.length > 0 ? ` — falta: ${missing.join(', ')}` : ' — todo listo para registrar'}
-          </p>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
-            <div className="h-full rounded-full bg-brand transition-[width] duration-300 ease-[var(--ease-smooth)]" style={{ width: `${(done / total) * 100}%` }} />
-          </div>
-        </div>
-
-        <Button onClick={handleSubmit} disabled={!allReady || submitting} size="lg" className="w-full">
-          {submitting ? 'Registrando...' : 'Registrar Comprobante'}
-        </Button>
-      </CardContent>
-    </Card>
+    <section id="tour-upload" className="p-5 sm:p-6">
+      <h2 className="text-base font-semibold">
+        <span className="mr-2 font-mono text-brand">3</span>Documentos
+      </h2>
+      <p className="mb-3 mt-1 text-sm text-muted-foreground">
+        {bloqueado
+          ? 'Se habilita cuando SUNAT acepte el comprobante.'
+          : 'Sube cada archivo en su casilla. La guía y la orden de compra pueden ser PDF o foto.'}
+      </p>
+      <Fila label="Factura (PDF)" accept={PDF} files={archivos.factura ? [archivos.factura] : []} bloqueado={bloqueado}
+        onAdd={(f) => set({ factura: f[0] ?? null })} onRemove={() => set({ factura: null })} />
+      <Fila label="Factura (XML)" accept={XML} files={archivos.xml ? [archivos.xml] : []} bloqueado={bloqueado}
+        onAdd={(f) => set({ xml: f[0] ?? null })} onRemove={() => set({ xml: null })} />
+      <Fila label="Guía de remisión" accept={PDF_O_FOTO} files={archivos.guia} multiple noAplica={!requiereGuia} bloqueado={bloqueado}
+        onAdd={(f) => set({ guia: [...archivos.guia, ...f].slice(0, 10) })} onRemove={(i) => set({ guia: archivos.guia.filter((_, k) => k !== i) })} />
+      <Fila label="Orden de compra" accept={PDF_O_FOTO} files={archivos.ordenCompra ? [archivos.ordenCompra] : []} bloqueado={bloqueado}
+        onAdd={(f) => set({ ordenCompra: f[0] ?? null })} onRemove={() => set({ ordenCompra: null })} />
+    </section>
   );
 }

@@ -1,13 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { FileSpreadsheet } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { PageContainer, PageHeader } from '@/components/layout/page';
-import { ReportDialog } from '@/components/comprobantes/report-dialog';
+import { ReportPanel } from '@/components/reportes/report-panel';
 import { BatchDownloadPanel } from '@/components/reportes/batch-download-panel';
 
 interface UsuarioLite {
@@ -18,7 +16,6 @@ interface UsuarioLite {
 export default function ReportesPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'ADMIN';
-  const [showReporte, setShowReporte] = useState(false);
   const [usuarios, setUsuarios] = useState<UsuarioLite[]>([]);
 
   useEffect(() => {
@@ -27,40 +24,35 @@ export default function ReportesPage() {
   }, [isAdmin]);
 
   return (
-    <PageContainer size="md" className="space-y-6">
+    <PageContainer size="lg" className="space-y-6">
       <PageHeader
         title="Reportes y descargas"
-        description="Baja tus archivos por rango de fechas y, si eres administrador, el reporte en Excel."
+        description={isAdmin ? 'Un Excel con el resumen, o todos los archivos de los comprobantes en un solo .zip.' : 'Todos los archivos de tus comprobantes de un rango de fechas, en un solo .zip.'}
       />
 
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">Descargar archivos por fechas</CardTitle>
-          <CardDescription>Elige el rango y los tipos de archivo que necesitas.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <BatchDownloadPanel />
-        </CardContent>
-      </Card>
+      <div className={isAdmin ? 'grid items-start gap-6 lg:grid-cols-2' : 'max-w-2xl'}>
+        {isAdmin && (
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg">Reporte en Excel</CardTitle>
+              <CardDescription>Historial del sistema anterior, por empresa y rango de fechas.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ReportPanel usuarios={usuarios} />
+            </CardContent>
+          </Card>
+        )}
 
-      {isAdmin && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Reporte en Excel</CardTitle>
-            <CardDescription>
-              Historial del sistema anterior, por empresa y rango de fechas.
-            </CardDescription>
+            <CardTitle className="text-lg">Archivos en un .zip</CardTitle>
+            <CardDescription>Descarga los documentos de los comprobantes de un rango de fechas.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Button variant="success" onClick={() => setShowReporte(true)}>
-              <FileSpreadsheet className="h-4 w-4" />
-              Generar reporte Excel
-            </Button>
+            <BatchDownloadPanel />
           </CardContent>
         </Card>
-      )}
-
-      <ReportDialog open={showReporte} onClose={() => setShowReporte(false)} usuarios={usuarios} />
+      </div>
     </PageContainer>
   );
 }

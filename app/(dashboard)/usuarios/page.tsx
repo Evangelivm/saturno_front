@@ -4,19 +4,18 @@ import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Sheet } from '@/components/ui/sheet';
 import { UserPlus, Trash2, RotateCcw, Search, Download } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { PageContainer, PageHeader } from '@/components/layout/page';
 import { SkeletonRows } from '@/components/ui/skeleton';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api-client';
-import { fileDateInLima, formatInstant, limaRange } from '@/lib/dates';
+import { fileDateInLima, formatInstant } from '@/lib/dates';
+import { cn } from '@/lib/utils';
 
 interface UsuarioItem {
   id: string;
@@ -53,25 +52,26 @@ function Actions({ u, isOwn, isLoading, onAsk }: {
   onAsk: (a: NonNullable<PendingAction>) => void;
 }) {
   if (isOwn) return <span className="text-xs text-muted-foreground">Cuenta propia</span>;
+  const name = u.nombreEmpresa || u.ruc;
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-0.5">
       <button
-        onClick={() => onAsk({ id: u.id, kind: 'reset', name: u.nombreEmpresa || u.ruc })}
+        onClick={() => onAsk({ id: u.id, kind: 'reset', name })}
         disabled={isLoading}
-        aria-label={`Resetear contraseña de ${u.nombreEmpresa || u.ruc}`}
+        aria-label={`Resetear la contraseña de ${name}`}
         title="Resetear contraseña"
-        className="rounded p-3 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-2 cursor-pointer"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-[#3F4650] transition-colors hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <RotateCcw className="h-4 w-4" />
+        <RotateCcw className="h-[18px] w-[18px]" strokeWidth={1.8} />
       </button>
       <button
-        onClick={() => onAsk({ id: u.id, kind: 'delete', name: u.nombreEmpresa || u.ruc })}
+        onClick={() => onAsk({ id: u.id, kind: 'delete', name })}
         disabled={isLoading}
-        aria-label={`Eliminar usuario ${u.nombreEmpresa || u.ruc}`}
+        aria-label={`Eliminar a ${name}`}
         title="Eliminar usuario"
-        className="rounded p-3 text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-2 cursor-pointer"
+        className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Trash2 className="h-4 w-4" />
+        <Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} />
       </button>
     </div>
   );
@@ -103,8 +103,13 @@ export default function UsuariosPage() {
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
-  const [dateFrom, setDateFrom] = useState('');
-  const [dateTo, setDateTo] = useState('');
+  // Aviso verde de confirmación (como en el diseño); se oculta solo a los 6 segundos.
+  const [notice, setNotice] = useState('');
+  useEffect(() => {
+    if (!notice) return;
+    const id = setTimeout(() => setNotice(''), 6000);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -130,23 +135,15 @@ export default function UsuariosPage() {
 
   const filteredUsuarios = useMemo(() => {
     const term = search.trim().toLowerCase();
-    // «Último ingreso» se filtra por días de Lima, igual que en el Excel exportado.
-    const { gte: from, lt: to } = limaRange(dateFrom || null, dateTo || null);
 
     return usuarios.filter((u) => {
       if (term && !u.ruc.toLowerCase().includes(term) && !(u.nombreEmpresa || '').toLowerCase().includes(term)) {
         return false;
       }
       if (roleFilter && u.role !== roleFilter) return false;
-      if (from || to) {
-        if (!u.lastLoginAt) return false;
-        const lastLogin = new Date(u.lastLoginAt);
-        if (from && lastLogin < from) return false;
-        if (to && lastLogin >= to) return false;
-      }
       return true;
     });
-  }, [usuarios, search, roleFilter, dateFrom, dateTo]);
+  }, [usuarios, search, roleFilter]);
 
   const fetchUsuarios = async () => {
     const response = await apiClient.get('/api/auth/users');
@@ -172,7 +169,7 @@ export default function UsuariosPage() {
         role: newRole,
       });
       setSheetOpen(false);
-      toast.success('Usuario creado. Ingresa con la contraseña de proveedores.');
+      setNotice('Usuario creado. Ya puede ingresar con su RUC.');
       await fetchUsuarios();
     } catch (err: any) {
       setCreateError(err.response?.data?.message || 'Error al crear usuario');
@@ -186,7 +183,7 @@ export default function UsuariosPage() {
     try {
       await apiClient.delete(`/api/auth/users/${id}`);
       setUsuarios((prev) => prev.filter((u) => u.id !== id));
-      toast.success('Usuario eliminado');
+      setNotice(`${pending?.name ?? 'El usuario'} fue eliminado.`);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al eliminar usuario');
     } finally {
@@ -199,7 +196,7 @@ export default function UsuariosPage() {
     setActionLoading(id);
     try {
       await apiClient.put(`/api/auth/users/${id}/reset-password`);
-      toast.success('Contraseña restablecida a la contraseña de proveedores. La persona puede cambiarla en Configuración.');
+      setNotice(`Contraseña de ${pending?.name ?? 'la persona'} restablecida a la contraseña de proveedores.`);
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Error al resetear contraseña');
     } finally {
@@ -217,13 +214,12 @@ export default function UsuariosPage() {
         params: {
           ...(search.trim() ? { search: search.trim() } : {}),
           ...(roleFilter ? { role: roleFilter } : {}),
-          ...(dateFrom ? { from: dateFrom } : {}),
-          ...(dateTo ? { to: dateTo } : {}),
         },
         responseType: 'blob',
       });
       const fileName = `usuarios_${fileDateInLima()}.xlsx`;
       triggerDownload(response.data, fileName);
+      setNotice(`Se descargó ${fileName} con ${filteredUsuarios.length} usuarios.`);
     } catch {
       toast.error('Error al descargar el Excel de usuarios');
     } finally {
@@ -240,164 +236,142 @@ export default function UsuariosPage() {
     );
   }
 
+  const nAdmin = usuarios.filter((u) => u.role === 'ADMIN').length;
+  const nSinActivar = usuarios.filter((u) => !u.isActive).length;
+  const roles: [string, string][] = [
+    ['', `Todos (${usuarios.length})`],
+    ['ADMIN', `Administradores (${nAdmin})`],
+    ['USUARIO', `Usuarios (${usuarios.length - nAdmin})`],
+  ];
+
   return (
     <PageContainer size="xl">
-      <PageHeader
-        className="mb-5 sm:mb-6"
-        title="Usuarios"
-        actions={
-          <>
-          <Button
-            onClick={handleExportExcel}
-            disabled={exporting}
-            variant="outline"
-          >
-            <Download className="h-4 w-4" />
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.01em]">Usuarios</h1>
+          <p className="mt-1 text-muted-foreground">
+            {usuarios.length} usuarios · {nAdmin} administradores · {nSinActivar} sin activar
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={handleExportExcel} disabled={exporting} variant="outline">
+            <Download className="h-[18px] w-[18px]" strokeWidth={1.8} />
             <span>{exporting ? 'Descargando...' : 'Exportar a Excel'}</span>
           </Button>
           <Button onClick={openSheet}>
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-[18px] w-[18px]" strokeWidth={1.8} />
             <span>Nuevo usuario</span>
           </Button>
-          </>
-        }
-      />
+        </div>
+      </div>
 
-      <Card className="mb-4">
-        <CardContent className="pt-6">
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <div className="relative sm:col-span-2">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar por RUC o empresa..."
-                className="pl-9"
-              />
-            </div>
-            <Select aria-label="Filtrar por rol" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
-              <option value="">Todos los roles</option>
-              <option value="ADMIN">Administrador</option>
-              <option value="USUARIO">Usuario</option>
-            </Select>
-            <div className="grid grid-cols-2 gap-2">
-              <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="Último ingreso desde" />
-              <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Último ingreso hasta" />
-            </div>
-          </div>
-          <p className="text-xs text-muted-foreground mt-2">
-            El rango de fechas filtra por último ingreso. Mostrando {filteredUsuarios.length} de {usuarios.length} usuarios.
-          </p>
-        </CardContent>
-      </Card>
+      {notice && (
+        <div role="status" className="mb-4 rounded-[10px] bg-success/10 px-4 py-3 font-medium text-success">
+          {notice}
+        </div>
+      )}
 
       {error && (
-        <div className="p-3 mb-4 text-sm text-destructive bg-destructive/8 border border-destructive/25 rounded-md font-medium">
+        <div className="mb-4 rounded-md border border-destructive/25 bg-destructive/10 p-3 text-sm font-medium text-destructive">
           {error}
         </div>
       )}
 
-      <Card>
-        <CardContent className="pt-6">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <div role="group" aria-label="Filtrar por rol" className="flex overflow-hidden rounded-lg border border-input bg-card">
+          {roles.map(([value, label]) => (
+            <button
+              key={value || 'todos'}
+              type="button"
+              aria-pressed={roleFilter === value}
+              onClick={() => setRoleFilter(value)}
+              className={cn(
+                'h-[38px] cursor-pointer px-3.5 text-sm font-medium transition-colors',
+                roleFilter === value ? 'bg-secondary text-secondary-foreground' : 'bg-card text-foreground hover:bg-muted',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="flex h-10 max-w-[380px] flex-1 basis-[260px] items-center gap-2.5 rounded-lg border border-input bg-card px-3 text-muted-foreground focus-within:border-brand focus-within:ring-2 focus-within:ring-ring">
+          <Search className="h-[18px] w-[18px] shrink-0" strokeWidth={1.8} aria-hidden />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por RUC o empresa"
+            aria-label="Buscar por RUC o empresa"
+            className="min-w-0 flex-1 border-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </label>
+      </div>
+
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="min-w-[780px]">
+          <div className="grid grid-cols-[minmax(230px,1.6fr)_140px_120px_minmax(170px,1.2fr)_96px] gap-3 border-b border-border px-5 py-3 text-xs font-semibold text-muted-foreground">
+            <div>Empresa y RUC</div>
+            <div>Rol</div>
+            <div>Estado</div>
+            <div>Último ingreso</div>
+            <div className="text-right">Acciones</div>
+          </div>
           {filteredUsuarios.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">
+            <p className="py-10 text-center text-muted-foreground">
               {usuarios.length === 0 ? 'No hay usuarios registrados' : 'Ningún usuario coincide con el filtro'}
             </p>
           ) : (
-            <>
-              {/* Vista desktop — tabla */}
-              <div className="hidden md:block overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b">
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">RUC</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Empresa</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Rol</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Estado</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Fecha Creación</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Primer Ingreso</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Último Ingreso</th>
-                      <th className="text-left font-medium text-muted-foreground py-3 px-2">Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredUsuarios.map((u) => {
-                      const isOwn = u.id === user?.id;
-                      const isLoading = actionLoading === u.id;
-                      return (
-                        <tr key={u.id} className="border-b last:border-0">
-                          <td className="py-3 px-2 font-mono">{u.ruc}</td>
-                          <td className="py-3 px-2">{u.nombreEmpresa || '—'}</td>
-                          <td className="py-3 px-2">
-                            <Badge variant={u.role === 'ADMIN' ? 'brand' : 'neutral'}>
-                              {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-2">
-                            <Badge variant={u.isActive ? 'success' : 'destructive'}>
-                              {u.isActive ? 'Activo' : 'Inactivo'}
-                            </Badge>
-                          </td>
-                          <td className="py-3 px-2 text-muted-foreground">{formatInstant(u.createdAt, 'date')}</td>
-                          <td className="py-3 px-2 text-muted-foreground">{formatFechaHora(u.firstLoginAt)}</td>
-                          <td className="py-3 px-2 text-muted-foreground">{formatFechaHora(u.lastLoginAt)}</td>
-                          <td className="py-3 px-2">
-                            <Actions u={u} isOwn={isOwn} isLoading={isLoading} onAsk={ask} />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Vista móvil — tarjetas */}
-              <div className="md:hidden divide-y divide-border">
-                {filteredUsuarios.map((u) => {
-                  const isOwn = u.id === user?.id;
-                  const isLoading = actionLoading === u.id;
-                  return (
-                    <div key={u.id} className="py-4 space-y-2">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="font-medium text-sm truncate">{u.nombreEmpresa || '—'}</p>
-                          <p className="text-xs font-mono text-muted-foreground">{u.ruc}</p>
-                        </div>
-                        <Actions u={u} isOwn={isOwn} isLoading={isLoading} onAsk={ask} />
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <Badge variant={u.role === 'ADMIN' ? 'brand' : 'neutral'}>
-                          {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
-                        </Badge>
-                        <Badge variant={u.isActive ? 'success' : 'destructive'}>
-                          {u.isActive ? 'Activo' : 'Inactivo'}
-                        </Badge>
-                        <span className="text-xs text-muted-foreground">{formatInstant(u.createdAt, 'date')}</span>
-                      </div>
-                      <div className="text-xs text-muted-foreground space-y-0.5">
-                        <p>Primer ingreso: {formatFechaHora(u.firstLoginAt)}</p>
-                        <p>Último ingreso: {formatFechaHora(u.lastLoginAt)}</p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
+            filteredUsuarios.map((u) => {
+              const isOwn = u.id === user?.id;
+              const isLoading = actionLoading === u.id;
+              return (
+                <div
+                  key={u.id}
+                  className="grid grid-cols-[minmax(230px,1.6fr)_140px_120px_minmax(170px,1.2fr)_96px] items-center gap-3 border-b border-[#EFEDE8] px-5 py-3 last:border-b-0 hover:bg-muted/40"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium">{u.nombreEmpresa || '—'}</div>
+                    <div className="mt-0.5 font-mono text-xs text-muted-foreground">{u.ruc}</div>
+                  </div>
+                  <div>
+                    <span
+                      className={cn(
+                        'inline-block rounded-xl px-2.5 py-[3px] text-xs font-semibold',
+                        u.role === 'ADMIN' ? 'bg-secondary text-secondary-foreground' : 'bg-muted text-[#3F4650]',
+                      )}
+                    >
+                      {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
+                    </span>
+                  </div>
+                  <div className={cn('flex items-center gap-2 font-medium', u.isActive ? 'text-success' : 'text-muted-foreground')}>
+                    <span className={cn('h-2 w-2 rounded-full', u.isActive ? 'bg-[#2E9E6B]' : 'bg-[#A8A398]')} aria-hidden />
+                    {u.isActive ? 'Activo' : 'Inactivo'}
+                  </div>
+                  <div>
+                    <div>{formatFechaHora(u.lastLoginAt)}</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">Primer ingreso: {formatInstant(u.firstLoginAt, 'date', 'Nunca')}</div>
+                  </div>
+                  <div className="flex justify-end">
+                    <Actions u={u} isOwn={isOwn} isLoading={isLoading} onAsk={ask} />
+                  </div>
+                </div>
+              );
+            })
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
       <ConfirmDialog
         open={confirmOpen}
         destructive={pending?.kind === 'delete'}
         loading={actionLoading !== null}
-        title={pending?.kind === 'delete' ? '¿Eliminar usuario?' : '¿Resetear contraseña?'}
+        title={pending?.kind === 'delete' ? `¿Eliminar a ${pendingName}?` : `¿Resetear la contraseña de ${pendingName}?`}
         description={
           pending?.kind === 'delete'
-            ? `Se eliminará a ${pendingName}. Esta acción no se puede deshacer.`
-            : `La contraseña de ${pendingName} volverá a la contraseña de proveedores y la actual dejará de funcionar. La persona podrá cambiarla en Configuración.`
+            ? 'Ya no podrá ingresar. Sus comprobantes y archivos no se borran.'
+            : 'Se restablece a la contraseña de proveedores y la actual deja de funcionar. La persona podrá cambiarla en Configuración.'
         }
-        confirmLabel={pending?.kind === 'delete' ? 'Eliminar' : 'Resetear'}
+        confirmLabel={pending?.kind === 'delete' ? 'Eliminar usuario' : 'Resetear contraseña'}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={() => {
           if (!pending) return;

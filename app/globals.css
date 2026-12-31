@@ -37,6 +37,10 @@
 
   --radius: 0.625rem;
 
+  /* Tipografía del diseño: IBM Plex Sans para el texto y IBM Plex Mono para códigos, cifras y fechas. */
+  --font-sans: var(--font-ibm-plex-sans), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, monospace;
+
   /* Curvas de easing "tipo Apple": settle sin rebote para la mayoría de las
      transiciones de UI; con un leve rebote reservado solo para superficies
      que responden a un gesto activo (arrastrar un archivo, por ejemplo). */
@@ -46,36 +50,36 @@
 
 @layer base {
   :root {
-    --background: 220 20% 97%;
-    --foreground: 222 47% 9%;
+    --background: 45 20% 96%;
+    --foreground: 213 14% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 9%;
+    --card-foreground: 213 14% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 9%;
-    --primary: 20 85% 43%;
+    --popover-foreground: 213 14% 12%;
+    --primary: 19 89% 38%;
     --primary-foreground: 0 0% 100%;
-    --ink: 222 47% 11%;
+    --ink: 213 14% 12%;
     --ink-foreground: 0 0% 100%;
-    --brand: 199 92% 33%;
+    --brand: 201 87% 33%;
     --brand-foreground: 0 0% 100%;
-    --secondary: 199 60% 94%;
-    --secondary-foreground: 199 92% 24%;
-    --muted: 220 16% 95%;
-    --muted-foreground: 220 9% 42%;
-    --accent: 220 16% 94%;
-    --accent-foreground: 222 47% 11%;
-    --success: 152 55% 30%;
+    --secondary: 202 60% 93%;
+    --secondary-foreground: 202 85% 30%;
+    --muted: 48 13% 92%;
+    --muted-foreground: 215 8% 40%;
+    --accent: 48 13% 92%;
+    --accent-foreground: 213 14% 12%;
+    --success: 151 65% 25%;
     --success-foreground: 0 0% 100%;
     --warning: 30 80% 40%;
     --warning-foreground: 0 0% 100%;
-    --warning-strong: 30 85% 26%;
+    --warning-strong: 33 100% 27%;
     --violet: 268 55% 42%;
     --violet-foreground: 0 0% 100%;
-    --destructive: 0 65% 46%;
+    --destructive: 4 66% 38%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 14% 91%;
-    --input: 220 14% 88%;
-    --ring: 199 92% 33%;
+    --border: 45 13% 88%;
+    --input: 44 13% 83%;
+    --ring: 201 87% 33%;
   }
 }
 
@@ -85,6 +89,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-size: 0.875rem;
+    line-height: 1.5;
   }
 }
 

@@ -13,11 +13,18 @@ import { badgeVariantClasses, fileTypeVariant } from '@/components/ui/badge';
 import { EmpresaCombobox } from '@/components/ui/empresa-combobox';
 import { ALL_FILE_TYPES } from '@/components/comprobantes/types';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 
 interface UsuarioLite {
   ruc: string;
   nombreEmpresa?: string | null;
 }
+
+/**
+ * El historial anterior (2024 y 2025) se habilita cuando esos registros estén revisados.
+ * Mientras tanto solo hay documentos de 2026. Para activarlo: poner esta constante en true.
+ */
+const HISTORIAL_ANTERIOR_DISPONIBLE = false;
 
 function triggerDownload(blob: Blob, fileName: string) {
   const url = URL.createObjectURL(blob);
@@ -170,7 +177,7 @@ export function BatchDownloadPanel() {
               setSelectedRuc(e?.ruc ?? '');
               setSelectedNombre(e?.nombre ?? '');
             }}
-            placeholder="Todas las empresas — buscar por nombre o RUC..."
+            placeholder="Buscar por nombre o RUC (vacío = todas)"
           />
         </div>
       )}
@@ -187,12 +194,12 @@ export function BatchDownloadPanel() {
       </div>
       {rangeInvalid && (
         <p role="alert" className="text-sm text-destructive">
-          La fecha &quot;desde&quot; no puede ser posterior a &quot;hasta&quot;.
+          La fecha «desde» no puede ser posterior a «hasta».
         </p>
       )}
 
       <fieldset>
-        <legend className="mb-2 text-sm font-medium">Tipos de archivo</legend>
+        <legend className="mb-2 text-sm font-medium">Qué archivos incluir</legend>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
@@ -225,25 +232,40 @@ export function BatchDownloadPanel() {
         </div>
       </fieldset>
 
-      <div className="flex items-center gap-3 rounded-lg border border-warning/25 bg-warning/8 p-3">
+      <label
+        htmlFor="includeLegacy"
+        className={cn(
+          'flex items-start gap-3 rounded-xl border border-warning/25 bg-warning/10 p-3.5',
+          HISTORIAL_ANTERIOR_DISPONIBLE ? 'cursor-pointer' : 'cursor-not-allowed opacity-60',
+        )}
+      >
         <input
           type="checkbox"
           id="includeLegacy"
-          checked={includeLegacy}
+          checked={HISTORIAL_ANTERIOR_DISPONIBLE && includeLegacy}
+          disabled={!HISTORIAL_ANTERIOR_DISPONIBLE}
           onChange={(e) => setIncludeLegacy(e.target.checked)}
-          className="h-4 w-4 cursor-pointer accent-warning"
+          className="mt-0.5 h-4 w-4 cursor-pointer accent-warning disabled:cursor-not-allowed"
         />
-        <label htmlFor="includeLegacy" className="cursor-pointer text-xs font-medium text-warning-strong">
-          Incluir archivos del historial sistema anterior
-        </label>
-      </div>
+        <span>
+          <span className="block text-sm font-semibold text-warning-strong">Incluir el historial anterior (2024 y 2025)</span>
+          <span className="block text-xs text-warning-strong/90">
+            {HISTORIAL_ANTERIOR_DISPONIBLE
+              ? 'Tarda más: esos archivos se buscan uno por uno en el sistema antiguo.'
+              : 'No disponible por ahora: se habilita cuando esos registros estén revisados. Por el momento solo hay documentos de 2026.'}
+          </span>
+        </span>
+      </label>
 
-      <div className="rounded-lg border border-border bg-muted/60 p-3">
-        <p className="text-xs text-muted-foreground">
-          Se descargará un archivo <span className="font-semibold text-foreground">.zip</span> con los tipos seleccionados de los
-          comprobantes dentro del rango, organizados por carpetas. El avance se ve en la bandeja de descargas, abajo a la izquierda.
-        </p>
-      </div>
+      <p className="text-sm text-muted-foreground" role="status">
+        {!dateFrom || !dateTo
+          ? 'Elige las dos fechas para poder descargar.'
+          : rangeInvalid
+            ? 'Corrige el rango de fechas para poder descargar.'
+            : selectedTypes.length === 0
+              ? 'Elige al menos un tipo de archivo.'
+              : 'Se descarga un solo .zip, organizado por carpetas. El avance se ve en la bandeja de descargas, abajo a la izquierda.'}
+      </p>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         {includeLegacy && advancedBatchAvailable && (
@@ -266,7 +288,7 @@ export function BatchDownloadPanel() {
         )}
         <Button onClick={handleDownloadRange} disabled={!canDownload || rangeDownload.downloading}>
           {rangeDownload.downloading ? spinner : <Download className="h-4 w-4" />}
-          {rangeDownload.downloading ? 'Descargando...' : 'Descargar (.zip)'}
+          {rangeDownload.downloading ? 'Descargando...' : 'Descargar .zip'}
         </Button>
       </div>
     </div>

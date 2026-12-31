@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import apiClient from '@/lib/api-client';
 import { generateComprobanteFileName } from '@/lib/generate-comprobante-filename';
@@ -64,6 +64,20 @@ export default function ComprobantesPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  // Atajo Ctrl K (⌘ K en Mac): lleva el cursor al buscador desde cualquier punto de la página.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
   const pendingUploadRef = useRef<{ comprobanteId: string; tipo: string } | null>(null);
 
   // ruc → empresa name lookup (admin)
@@ -388,13 +402,23 @@ export default function ComprobantesPage() {
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
               )}
               <Input
+                ref={searchRef}
                 type="search"
                 aria-label="Buscar comprobantes"
+                aria-keyshortcuts="Control+K"
                 placeholder="Buscar por serie, RUC, código o estado..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9"
+                className="pl-9 pr-16"
               />
+              {!searchTerm && (
+                <kbd
+                  aria-hidden
+                  className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground sm:block"
+                >
+                  Ctrl K
+                </kbd>
+              )}
             </div>
             <div className="flex items-center gap-2">
               <label htmlFor="sort-by" className="text-xs font-medium text-muted-foreground">Ordenar</label>

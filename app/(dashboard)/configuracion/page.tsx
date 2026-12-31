@@ -7,8 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { PageContainer, PageHeader } from '@/components/layout/page';
 import { Label } from '@/components/ui/label';
 import { PasswordInput } from '@/components/ui/password-input';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { RefreshCw, Database, CheckCircle, XCircle, Loader2, KeyRound } from 'lucide-react';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { RefreshCw, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import apiClient from '@/lib/api-client';
 import { toast } from 'sonner';
 
@@ -106,19 +106,21 @@ export default function ConfiguracionPage() {
   }
 
   return (
-    <PageContainer size="md" className="space-y-6">
-      <PageHeader title="Configuración" />
+    <PageContainer size="lg" className="space-y-6">
+      <PageHeader
+        title="Configuración"
+        description={user?.role === 'ADMIN' ? 'Tu cuenta y el estado de la búsqueda.' : 'Tu cuenta.'}
+      />
 
+      <div className={user?.role === 'ADMIN' ? 'grid items-start gap-6 lg:grid-cols-2' : 'max-w-xl'}>
       {/* Cambiar contraseña */}
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <KeyRound className="h-4 w-4" />
-            Cambiar contraseña
-          </CardTitle>
+          <CardTitle className="text-lg">Cambiar contraseña</CardTitle>
+          <CardDescription>Usa al menos 8 caracteres.</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleChangePassword} className="space-y-4 max-w-sm">
+          <form onSubmit={handleChangePassword} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="current-password">Contraseña actual</Label>
               <PasswordInput
@@ -162,11 +164,11 @@ export default function ConfiguracionPage() {
       {/* Estado de Elasticsearch — solo administradores */}
       {user?.role === 'ADMIN' && (
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-3">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Database className="h-4 w-4" />
-            Elasticsearch
-          </CardTitle>
+        <CardHeader className="flex flex-row items-start justify-between gap-3 pb-3">
+          <div className="space-y-1.5">
+            <CardTitle className="text-lg">Búsqueda</CardTitle>
+            <CardDescription>El índice que hace rápidas las búsquedas (Elasticsearch). Solo administradores.</CardDescription>
+          </div>
           <button
             onClick={fetchStatus}
             disabled={statusLoading}
@@ -183,27 +185,24 @@ export default function ConfiguracionPage() {
           ) : esStatus ? (
             <div className="space-y-3">
               {/* Conexión */}
-              <div className="flex items-center gap-2 text-sm">
-                {esStatus.available ? (
-                  <CheckCircle className="h-4 w-4 text-success" />
-                ) : (
-                  <XCircle className="h-4 w-4 text-destructive" />
-                )}
-                <span className={esStatus.available ? 'text-success' : 'text-destructive'}>
-                  {esStatus.available ? `Conectado — ${esStatus.cluster?.name}` : (esStatus.message || 'No disponible')}
-                </span>
+              <div
+                role="status"
+                className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium ${esStatus.available ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}
+              >
+                {esStatus.available ? <CheckCircle className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
+                <span>{esStatus.available ? `Conectado · clúster ${esStatus.cluster?.name}` : (esStatus.message || 'No disponible')}</span>
               </div>
 
               {/* Documentos indexados */}
               {esStatus.available && esStatus.indices && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-muted rounded-md px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">Comprobantes indexados</p>
-                    <p className="text-xl font-semibold">{new Intl.NumberFormat('es-PE').format(esStatus.indices.comprobantes)}</p>
+                    <p className="text-xs text-muted-foreground mb-1">Comprobantes en la búsqueda</p>
+                    <p className="font-mono text-2xl font-semibold">{new Intl.NumberFormat('es-PE').format(esStatus.indices.comprobantes)}</p>
                   </div>
                   <div className="bg-muted rounded-md px-4 py-3">
-                    <p className="text-xs text-muted-foreground mb-1">Historial legacy indexado</p>
-                    <p className="text-xl font-semibold">{new Intl.NumberFormat('es-PE').format(esStatus.indices.legacy)}</p>
+                    <p className="text-xs text-muted-foreground mb-1">Historial anterior en la búsqueda</p>
+                    <p className="font-mono text-2xl font-semibold">{new Intl.NumberFormat('es-PE').format(esStatus.indices.legacy)}</p>
                   </div>
                 </div>
               )}
@@ -213,12 +212,12 @@ export default function ConfiguracionPage() {
           {/* Resultado del último sync */}
           {lastSync && (
             <div className="text-xs text-muted-foreground border-t pt-3 space-y-1">
-              <p className="font-medium text-foreground">Último sync:</p>
+              <p className="font-medium text-foreground">Última sincronización:</p>
               {lastSync.comprobantes && (
-                <p>Comprobantes: {lastSync.comprobantes.indexed} / {lastSync.comprobantes.total} indexados</p>
+                <p>Comprobantes: {lastSync.comprobantes.indexed} / {lastSync.comprobantes.total} en la búsqueda</p>
               )}
               {lastSync.legacy && (
-                <p>Legacy: {lastSync.legacy.indexed} / {lastSync.legacy.total} indexados</p>
+                <p>Historial anterior: {lastSync.legacy.indexed} / {lastSync.legacy.total} en la búsqueda</p>
               )}
             </div>
           )}
@@ -255,16 +254,17 @@ export default function ConfiguracionPage() {
               className="flex items-center gap-2"
             >
               {syncLoading === 'legacy' && <Loader2 className="h-4 w-4 animate-spin" />}
-              Solo historial legacy
+              Solo historial anterior
             </Button>
           </div>
 
           <p className="text-xs text-muted-foreground">
-            El sync reconstruye los índices de búsqueda desde la base de datos. Puede tardar varios minutos si hay muchos registros.
+            Sincronizar reconstruye la búsqueda desde la base de datos. Puede tardar varios minutos si hay muchos registros.
           </p>
         </CardContent>
       </Card>
       )}
+      </div>
     </PageContainer>
   );
 }

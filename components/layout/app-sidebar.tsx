@@ -5,18 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import {
-  BarChart3,
-  FileText,
-  LogOut,
-  Menu,
-  PanelLeft,
-  Plus,
-  Settings,
-  Users,
-  X,
-  type LucideIcon,
-} from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import apiClient from '@/lib/api-client';
 import { useSunatStatusStore, type SunatStatus } from '@/lib/sunat-status-store';
@@ -25,16 +14,44 @@ import { cn } from '@/lib/utils';
 interface NavItem {
   href: string;
   label: string;
-  icon: LucideIcon;
+  /** Trazado SVG del icono (el mismo del diseño aprobado). */
+  d: string;
+}
+
+const ICON_PLEGAR = 'M3 5h18v14H3z M9 5v14';
+const ICON_SALIR = 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9';
+
+/** Icono de 18 px con el trazo del diseño (1.8). */
+function PathIcon({ d }: { d: string }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      className="shrink-0"
+    >
+      <path d={d} />
+    </svg>
+  );
 }
 
 const WORK: NavItem[] = [
-  { href: '/comprobantes', label: 'Comprobantes', icon: FileText },
-  { href: '/comprobantes/nuevo', label: 'Nuevo comprobante', icon: Plus },
-  { href: '/reportes', label: 'Reportes y descargas', icon: BarChart3 },
+  { href: '/comprobantes', label: 'Comprobantes', d: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5 M9 13h6 M9 17h6' },
+  { href: '/comprobantes/nuevo', label: 'Nuevo comprobante', d: 'M12 5v14 M5 12h14' },
+  { href: '/reportes', label: 'Reportes y descargas', d: 'M4 20V10 M10 20V4 M16 20v-7 M22 20H2' },
 ];
-const ADMIN: NavItem[] = [{ href: '/usuarios', label: 'Usuarios', icon: Users }];
-const ACCOUNT: NavItem[] = [{ href: '/configuracion', label: 'Configuración', icon: Settings }];
+const ADMIN: NavItem[] = [
+  { href: '/usuarios', label: 'Usuarios', d: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M22 21v-2a4 4 0 0 0-3-3.9 M16 3.1a4 4 0 0 1 0 7.8' },
+];
+const ACCOUNT: NavItem[] = [
+  { href: '/configuracion', label: 'Configuración', d: 'M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M10 10v4 M16 16v4' },
+];
 
 const STORAGE_KEY = 'saturno.sidebar.collapsed';
 
@@ -104,11 +121,11 @@ function NavGroup({
       {collapsed ? (
         <div className="mx-3 mt-3 h-px bg-white/10" aria-hidden />
       ) : (
-        <div className="px-3 pb-1 pt-4 text-[11px] font-medium tracking-[0.1em] text-[#8F98A3]">
+        <div className="px-3 pb-1 pt-4 text-[11px] tracking-[0.1em] text-[#8F98A3]">
           {title}
         </div>
       )}
-      {items.map(({ href, label, icon: Icon }) => {
+      {items.map(({ href, label, d }) => {
         const active = href === activeHref;
         return (
           <Link
@@ -121,11 +138,11 @@ function NavGroup({
             className={cn(
               'flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors',
               active
-                ? 'bg-[#232A33] text-white shadow-[inset_3px_0_0_hsl(var(--primary))]'
+                ? 'bg-[#232A33] text-white shadow-[inset_3px_0_0_#E0642A]'
                 : 'text-[#C9CFD6] hover:bg-[#1E252D] hover:text-white',
             )}
           >
-            <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden />
+            <PathIcon d={d} />
             {!collapsed && <span className="truncate">{label}</span>}
           </Link>
         );
@@ -174,12 +191,12 @@ function SidebarBody({
     'flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm text-[#C9CFD6] transition-colors hover:bg-[#1E252D] hover:text-white';
 
   return (
-    <div className="flex h-full flex-col gap-1 p-3">
+    <div className="flex h-full flex-col gap-1 px-3 py-4">
       <Link
         href="/comprobantes"
         onClick={onNavigate}
         aria-label="Saturno Transportes, ir a Comprobantes"
-        className={cn('flex items-center px-2 pb-2 pt-1', collapsed && 'justify-center px-0')}
+        className={cn('mb-3 flex items-center px-2 py-1.5', collapsed && 'justify-center px-0')}
       >
         <Image
           src="/logo-oscuro.svg"
@@ -188,7 +205,7 @@ function SidebarBody({
           height={64}
           unoptimized
           priority
-          className={cn('h-auto', collapsed ? 'w-10' : 'w-36')}
+          className={cn('h-auto', collapsed ? 'w-10' : 'w-[190px]')}
         />
       </Link>
 
@@ -206,7 +223,7 @@ function SidebarBody({
         id={tourIds ? 'tour-sunat' : undefined}
         role="status"
         title="Estado del servicio de SUNAT"
-        className={cn('mx-1 mb-2 flex items-center gap-2.5 rounded-lg bg-[#1E252D] px-2.5 py-2', collapsed && 'justify-center')}
+        className={cn('mx-1 mb-2 flex items-center gap-2.5 rounded-lg bg-[#1E252D] px-2.5 py-[9px]', collapsed && 'justify-center')}
       >
         <span
           className={cn(
@@ -227,7 +244,7 @@ function SidebarBody({
           aria-expanded={!collapsed}
           className={cn(rowBase, 'cursor-pointer')}
         >
-          <PanelLeft className="h-[18px] w-[18px] shrink-0" aria-hidden />
+          <PathIcon d={ICON_PLEGAR} />
           {!collapsed && <span>Plegar menú</span>}
         </button>
       )}
@@ -240,12 +257,12 @@ function SidebarBody({
         aria-label="Cerrar sesión"
         className={cn(rowBase, 'cursor-pointer')}
       >
-        <LogOut className="h-[18px] w-[18px] shrink-0" aria-hidden />
+        <PathIcon d={ICON_SALIR} />
         {!collapsed && <span>Cerrar sesión</span>}
       </button>
 
       {user && (
-        <div className={cn('mt-2 flex items-center gap-2.5 border-t border-white/10 px-2 pt-3', collapsed && 'justify-center px-0')}>
+        <div className={cn('mt-2 flex items-center gap-2.5 border-t border-[#2A323C] px-2 pt-3', collapsed && 'justify-center px-0')}>
           <div
             aria-hidden
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2A323C] text-xs font-semibold text-white"
