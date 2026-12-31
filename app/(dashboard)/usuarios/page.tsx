@@ -229,7 +229,7 @@ export default function UsuariosPage() {
 
   if (authLoading || loading) {
     return (
-      <PageContainer size="xl" aria-busy="true">
+      <PageContainer aria-busy="true">
         <PageHeader title="Usuarios" />
         <Card className="mt-5"><SkeletonRows rows={6} /></Card>
       </PageContainer>
@@ -245,7 +245,7 @@ export default function UsuariosPage() {
   ];
 
   return (
-    <PageContainer size="xl">
+    <PageContainer>
       <div className="mb-5 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.01em]">Usuarios</h1>

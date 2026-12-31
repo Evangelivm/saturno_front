@@ -64,7 +64,7 @@ export default function NuevoComprobantePage() {
   };
 
   return (
-    <PageContainer size="xl" className="pb-24 sm:pb-8">
+    <PageContainer className="pb-24 sm:pb-8">
       <nav aria-label="Ruta" className="mb-2 text-sm text-muted-foreground">
         <Link href="/comprobantes" className="text-brand hover:underline">Comprobantes</Link> / Nuevo
       </nav>
@@ -73,7 +73,7 @@ export default function NuevoComprobantePage() {
         description="Primero validamos el comprobante con SUNAT; después subes los documentos. La lista de la derecha te dice qué falta."
       />
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 rounded-xl border border-border bg-card">
           <ComprobanteForm
             validated={validado}

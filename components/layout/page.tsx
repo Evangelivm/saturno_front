@@ -1,25 +1,15 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-const widths = {
-  sm: 'max-w-lg', // formularios cortos
-  md: 'max-w-3xl', // ajustes
-  lg: 'max-w-5xl', // flujos de formulario con varias secciones
-  xl: 'max-w-7xl', // listados y tablas
-} as const;
+type PageContainerProps = React.HTMLAttributes<HTMLDivElement>;
 
-interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
-  size?: keyof typeof widths;
-}
-
-/** Contenedor común de las páginas del dashboard: mismo ancho máximo y márgenes. */
-export function PageContainer({ size = 'xl', className, ...props }: PageContainerProps) {
-  return (
-    <div
-      className={cn('mx-auto w-full px-3 py-5 sm:px-6 sm:py-8', widths[size], className)}
-      {...props}
-    />
-  );
+/**
+ * Contenedor común de las páginas del dashboard. Como en el diseño aprobado, ocupa todo el ancho
+ * disponible junto al menú lateral, con 32 px a cada lado (16 px en móvil). Solo en monitores muy
+ * anchos se detiene en 1800 px y se centra, para que el contenido no se estire demasiado.
+ */
+export function PageContainer({ className, ...props }: PageContainerProps) {
+  return <div className={cn('mx-auto w-full max-w-[1800px] px-4 py-5 sm:px-8 sm:pb-8 sm:pt-6', className)} {...props} />;
 }
 
 interface PageHeaderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> {
@@ -37,7 +27,7 @@ export function PageHeader({ title, description, actions, className, ...props }:
       {...props}
     >
       <div className="min-w-0">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+        <h1 className="text-2xl font-semibold leading-tight tracking-[-0.01em] sm:text-[28px]">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 sm:shrink-0 sm:gap-3">{actions}</div>}

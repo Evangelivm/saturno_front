@@ -290,7 +290,7 @@ export default function ComprobantesPage() {
   // ── Initial loading state (solo la primera vez) ────────────────────────────
   if (loading && !initialLoadDone.current) {
     return (
-      <PageContainer size="xl" className="space-y-4 sm:space-y-6" aria-busy="true">
+      <PageContainer className="space-y-4 sm:space-y-6" aria-busy="true">
         <PageHeader title="Comprobantes" description="Cargando comprobantes…" />
         <Skeleton className="h-11 w-full max-w-md" />
         <Card><SkeletonRows rows={7} /></Card>
@@ -333,7 +333,7 @@ export default function ComprobantesPage() {
     <div className={docked && selected ? 'flex items-start' : undefined}>
       <div className="min-w-0 flex-1">
         <input ref={fileInputRef} type="file" className="hidden" onChange={handleUpload} />
-        <PageContainer size="xl" className="space-y-4 sm:space-y-5 pb-24 sm:pb-8">
+        <PageContainer className="space-y-4 sm:space-y-5 pb-24 sm:pb-8">
 
           {/* ── Encabezado ── */}
           <PageHeader

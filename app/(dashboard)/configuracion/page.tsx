@@ -98,7 +98,7 @@ export default function ConfiguracionPage() {
 
   if (authLoading) {
     return (
-      <PageContainer size="md" className="space-y-6" aria-busy="true">
+      <PageContainer className="space-y-6" aria-busy="true">
         <PageHeader title="Configuración" />
         <Card><CardContent className="space-y-4 pt-6"><Skeleton className="h-4 w-40" /><Skeleton className="h-10 max-w-sm" /><Skeleton className="h-10 max-w-sm" /></CardContent></Card>
       </PageContainer>
@@ -106,7 +106,7 @@ export default function ConfiguracionPage() {
   }
 
   return (
-    <PageContainer size="lg" className="space-y-6">
+    <PageContainer className="space-y-6">
       <PageHeader
         title="Configuración"
         description={user?.role === 'ADMIN' ? 'Tu cuenta y el estado de la búsqueda.' : 'Tu cuenta.'}

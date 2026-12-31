@@ -24,7 +24,7 @@ export default function ReportesPage() {
   }, [isAdmin]);
 
   return (
-    <PageContainer size="lg" className="space-y-6">
+    <PageContainer className="space-y-6">
       <PageHeader
         title="Reportes y descargas"
         description={isAdmin ? 'Un Excel con el resumen, o todos los archivos de los comprobantes en un solo .zip.' : 'Todos los archivos de tus comprobantes de un rango de fechas, en un solo .zip.'}
