@@ -38,13 +38,6 @@ export function useAuth() {
     return user;
   };
 
-  const register = async (data: { ruc: string; password: string; nombreEmpresa?: string }) => {
-    const response = await apiClient.post('/api/auth/register', data);
-    const { user } = response.data;
-    setUser(user);
-    return user;
-  };
-
   const logout = async () => {
     try {
       await apiClient.post('/api/auth/logout');
@@ -59,7 +52,6 @@ export function useAuth() {
     user,
     loading,
     login,
-    register,
     logout,
     isAuthenticated: !!user,
   };

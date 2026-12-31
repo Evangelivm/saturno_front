@@ -5,7 +5,7 @@ import { useEffect, useCallback } from 'react';
 // v3: el registro ahora es atómico (se guarda solo al enviar los 4 archivos
 // juntos, incluida orden de compra) — cambiar la key fuerza a que quien ya
 // vio versiones anteriores vea el tour de nuevo y no se pierda el cambio.
-const TOUR_KEY = 'nuevo_comprobante_tour_done_v3';
+const TOUR_KEY = 'nuevo_comprobante_tour_done_v4';
 
 export function useNuevoComprobanteTour(showUploadSection: boolean) {
   const startTour = useCallback(async () => {
@@ -17,8 +17,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
           {
             element: '#tour-upload',
             popover: {
-              title: '📎 Adjuntar archivos',
-              description: 'Ahora adjunta la <b>Factura PDF</b>, el <b>XML</b>, la <b>Guía de remisión</b> (puedes subir varias fotos o PDFs sueltos, se unen en uno solo) y la <b>Orden de Compra</b>. El comprobante recién se registra cuando envías todo junto — así se evitan registros duplicados o a medio subir.',
+              title: 'Adjuntar archivos',
+              description: 'Ahora adjunta la <b>Factura PDF</b>, el <b>XML</b>, la <b>guía de remisión</b> (puedes subir varias fotos o PDF sueltos y se unen en uno solo) y la <b>orden de compra</b>. El comprobante se registra recién cuando envías todo junto, así se evitan registros duplicados o a medio subir.',
               side: 'top',
               align: 'start',
             },
@@ -35,7 +35,7 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
       progressText: '{{current}} de {{total}}',
       nextBtnText: 'Siguiente →',
       prevBtnText: '← Anterior',
-      doneBtnText: '¡Listo!',
+      doneBtnText: 'Listo',
       onDestroyed: () => {
         localStorage.setItem(TOUR_KEY, 'true');
       },
@@ -43,8 +43,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#tour-form',
           popover: {
-            title: '📝 Registrar un comprobante',
-            description: 'Completa este formulario con los datos del comprobante. El sistema lo validará automáticamente con SUNAT antes de guardarlo.',
+            title: 'Registrar un comprobante',
+            description: 'Completa este formulario con los datos del comprobante. El sistema lo valida con SUNAT antes de guardarlo.',
             side: 'bottom',
             align: 'start',
           },
@@ -52,8 +52,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#tour-ocr',
           popover: {
-            title: '🤖 Autocompletar con OCR',
-            description: 'Novedad: arrastra o selecciona el <b>PDF de la factura</b> acá y el sistema completa el formulario por vos automáticamente. Siempre revisa los datos extraídos antes de validar — es opcional, también podés llenarlo a mano.',
+            title: 'Autocompletar con OCR',
+            description: 'Arrastra o selecciona aquí el <b>PDF de la factura</b> y el sistema completa el formulario por ti. Revisa siempre los datos extraídos antes de validar. Es opcional: también puedes llenarlo a mano.',
             side: 'bottom',
             align: 'start',
           },
@@ -61,7 +61,7 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#numRuc',
           popover: {
-            title: '🏢 RUC del cliente',
+            title: 'RUC del cliente',
             description: 'Ingresa el RUC de 11 dígitos del cliente al que emitiste el comprobante (no el tuyo).',
             side: 'bottom',
             align: 'start',
@@ -70,8 +70,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#codComp',
           popover: {
-            title: '📄 Tipo de comprobante',
-            description: 'Selecciona el tipo: Factura (01), Boleta (03), Nota de Crédito (07), etc. Debe coincidir exactamente con el documento emitido.',
+            title: 'Tipo de comprobante',
+            description: 'Elige el tipo de la lista: Factura (01), Boleta (03), Nota de Crédito (07), etc. Debe coincidir exactamente con el documento emitido.',
             side: 'bottom',
             align: 'start',
           },
@@ -79,7 +79,7 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#tipoFactura',
           popover: {
-            title: '🔖 Tipo de operación',
+            title: 'Tipo de operación',
             description: 'Indica la naturaleza del servicio: Venta, Transporte, Alquiler, etc. Esto clasifica el comprobante en el sistema.',
             side: 'bottom',
             align: 'start',
@@ -88,8 +88,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#numeroSerie',
           popover: {
-            title: '🔢 Serie y número',
-            description: 'La <b>serie</b> tiene 4 caracteres (ej: F001, B001). El <b>número</b> es correlativo del comprobante. Juntos identifican el documento de forma única.',
+            title: 'Serie y número',
+            description: 'La <b>serie</b> tiene 4 caracteres (por ejemplo F001 o B001). El <b>número</b> es el correlativo del comprobante. Juntos identifican el documento de forma única.',
             side: 'bottom',
             align: 'start',
           },
@@ -97,8 +97,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#fechaEmision',
           popover: {
-            title: '📅 Fecha de emisión',
-            description: 'Escribe la fecha en formato <b>DD/MM/YYYY</b> tal como aparece en el comprobante físico.',
+            title: 'Fecha de emisión',
+            description: 'Escribe la fecha en formato <b>DD/MM/YYYY</b>, tal como aparece en el comprobante.',
             side: 'bottom',
             align: 'start',
           },
@@ -106,8 +106,8 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#numeroOrden',
           popover: {
-            title: '📋 Orden de compra',
-            description: 'Campo opcional. Si el cliente te proporcionó un número de orden de compra o servicio, ingrésalo aquí para trazabilidad.',
+            title: 'Orden de compra',
+            description: 'Campo opcional. Si el cliente te dio un número de orden de compra o de servicio, ingrésalo aquí para tener mejor trazabilidad.',
             side: 'top',
             align: 'start',
           },
@@ -115,19 +115,32 @@ export function useNuevoComprobanteTour(showUploadSection: boolean) {
         {
           element: '#tour-btn-validar',
           popover: {
-            title: '✅ Validar con SUNAT',
-            description: 'Al hacer clic, el sistema consulta a SUNAT en tiempo real si el comprobante existe y está aceptado. Si es válido, aparecerá la sección para subir los archivos.',
+            title: 'Validar con SUNAT',
+            description: 'El botón se activa cuando los datos están completos; debajo te dice qué falta. Al hacer clic, el sistema consulta a SUNAT en tiempo real si el comprobante existe y está aceptado. Si es válido, aparece la sección para subir los archivos.',
             side: 'top',
             align: 'center',
           },
         },
+        ...(window.matchMedia('(min-width: 1024px)').matches && document.querySelector('#tour-checklist')
+          ? [
+              {
+                element: '#tour-checklist',
+                popover: {
+                  title: 'Qué falta para enviar',
+                  description: 'Esta lista resume lo que falta: los datos, la validación con SUNAT y cada archivo. El botón de validar se activa cuando los datos están completos, y «Registrar comprobante» cuando están todos los archivos.',
+                  side: 'left' as const,
+                  align: 'start' as const,
+                },
+              },
+            ]
+          : []),
         ...uploadStep,
         {
-          element: '#tour-help-nuevo-btn',
+          element: '#tour-help-btn',
           popover: {
-            title: '❓ Ver este tutorial de nuevo',
-            description: 'Puedes relanzar este tutorial en cualquier momento desde este botón.',
-            side: 'left',
+            title: 'Ver esta guía de nuevo',
+            description: 'Puedes volver a ver esta guía en cualquier momento con este botón.',
+            side: 'top',
             align: 'end',
           },
         },

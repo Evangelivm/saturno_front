@@ -3,6 +3,10 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PageContainer, PageHeader } from '@/components/layout/page';
+import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { RefreshCw, Database, CheckCircle, XCircle, Loader2, KeyRound } from 'lucide-react';
 import apiClient from '@/lib/api-client';
@@ -94,15 +98,16 @@ export default function ConfiguracionPage() {
 
   if (authLoading) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-8">
-        <p className="text-muted-foreground">Cargando...</p>
-      </div>
+      <PageContainer size="md" className="space-y-6" aria-busy="true">
+        <PageHeader title="Configuración" />
+        <Card><CardContent className="space-y-4 pt-6"><Skeleton className="h-4 w-40" /><Skeleton className="h-10 max-w-sm" /><Skeleton className="h-10 max-w-sm" /></CardContent></Card>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
-      <h1 className="text-2xl font-bold tracking-tight">Configuración</h1>
+    <PageContainer size="md" className="space-y-6">
+      <PageHeader title="Configuración" />
 
       {/* Cambiar contraseña */}
       <Card>
@@ -113,37 +118,37 @@ export default function ConfiguracionPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleChangePassword} className="space-y-3 max-w-sm">
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Contraseña actual</label>
-              <input
-                type="password"
+          <form onSubmit={handleChangePassword} className="space-y-4 max-w-sm">
+            <div className="space-y-1.5">
+              <Label htmlFor="current-password">Contraseña actual</Label>
+              <PasswordInput
+                id="current-password"
+                autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
-                className="w-full px-3 py-2 text-sm border rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Nueva contraseña</label>
-              <input
-                type="password"
+            <div className="space-y-1.5">
+              <Label htmlFor="new-password">Nueva contraseña</Label>
+              <PasswordInput
+                id="new-password"
+                autoComplete="new-password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 minLength={8}
                 required
-                className="w-full px-3 py-2 text-sm border rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
-            <div>
-              <label className="block text-xs font-medium text-muted-foreground mb-1">Confirmar nueva contraseña</label>
-              <input
-                type="password"
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-password">Confirmar nueva contraseña</Label>
+              <PasswordInput
+                id="confirm-password"
+                autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 minLength={8}
                 required
-                className="w-full px-3 py-2 text-sm border rounded-md bg-card focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
             </div>
             <Button type="submit" disabled={changingPassword} className="flex items-center gap-2">
@@ -167,6 +172,7 @@ export default function ConfiguracionPage() {
             disabled={statusLoading}
             className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50"
             title="Actualizar estado"
+            aria-label="Actualizar estado de Elasticsearch"
           >
             <RefreshCw className={`h-4 w-4 ${statusLoading ? 'animate-spin' : ''}`} />
           </button>
@@ -179,11 +185,11 @@ export default function ConfiguracionPage() {
               {/* Conexión */}
               <div className="flex items-center gap-2 text-sm">
                 {esStatus.available ? (
-                  <CheckCircle className="h-4 w-4 text-green-600" />
+                  <CheckCircle className="h-4 w-4 text-success" />
                 ) : (
-                  <XCircle className="h-4 w-4 text-red-500" />
+                  <XCircle className="h-4 w-4 text-destructive" />
                 )}
-                <span className={esStatus.available ? 'text-green-700' : 'text-red-600'}>
+                <span className={esStatus.available ? 'text-success' : 'text-destructive'}>
                   {esStatus.available ? `Conectado — ${esStatus.cluster?.name}` : (esStatus.message || 'No disponible')}
                 </span>
               </div>
@@ -193,11 +199,11 @@ export default function ConfiguracionPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-muted rounded-md px-4 py-3">
                     <p className="text-xs text-muted-foreground mb-1">Comprobantes indexados</p>
-                    <p className="text-xl font-semibold">{esStatus.indices.comprobantes.toLocaleString('es-PE')}</p>
+                    <p className="text-xl font-semibold">{new Intl.NumberFormat('es-PE').format(esStatus.indices.comprobantes)}</p>
                   </div>
                   <div className="bg-muted rounded-md px-4 py-3">
                     <p className="text-xs text-muted-foreground mb-1">Historial legacy indexado</p>
-                    <p className="text-xl font-semibold">{esStatus.indices.legacy.toLocaleString('es-PE')}</p>
+                    <p className="text-xl font-semibold">{new Intl.NumberFormat('es-PE').format(esStatus.indices.legacy)}</p>
                   </div>
                 </div>
               )}
@@ -259,6 +265,6 @@ export default function ConfiguracionPage() {
         </CardContent>
       </Card>
       )}
-    </div>
+    </PageContainer>
   );
 }

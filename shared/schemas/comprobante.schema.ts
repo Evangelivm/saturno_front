@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dmyToDateOnly } from '../../lib/dates';
 
 // Tipos de comprobante según manual SUNAT
 export const TipoComprobanteEnum = z.enum(['01', '03', '04', '07', '08', 'R1', 'R7']);
@@ -37,7 +38,8 @@ export const ComprobanteFormSchema = z.object({
     .max(99999999, 'Máximo 8 dígitos'),
 
   fechaEmision: z.string()
-    .regex(/^\d{2}\/\d{2}\/\d{4}$/, 'Formato debe ser DD/MM/YYYY'),
+    .regex(/^\d{2}\/\d{2}\/\d{4}$/, 'Formato debe ser DD/MM/YYYY')
+    .refine((v) => dmyToDateOnly(v) !== null, 'La fecha no existe en el calendario'),
 
   condicionPago: CondicionPagoEnum,
 

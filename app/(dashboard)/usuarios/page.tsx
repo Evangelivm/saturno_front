@@ -7,9 +7,16 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
-import { UserPlus, Trash2, RotateCcw, Check, X, Search, Download } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { Sheet } from '@/components/ui/sheet';
+import { UserPlus, Trash2, RotateCcw, Search, Download } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { PageContainer, PageHeader } from '@/components/layout/page';
+import { SkeletonRows } from '@/components/ui/skeleton';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import apiClient from '@/lib/api-client';
+import { fileDateInLima, formatInstant, limaRange } from '@/lib/dates';
 
 interface UsuarioItem {
   id: string;
@@ -23,7 +30,7 @@ interface UsuarioItem {
 }
 
 function formatFechaHora(value: string | null) {
-  return value ? new Date(value).toLocaleString('es-PE') : 'Nunca';
+  return formatInstant(value, 'datetime', 'Nunca');
 }
 
 function triggerDownload(blob: Blob, fileName: string) {
@@ -37,33 +44,33 @@ function triggerDownload(blob: Blob, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
-function Actions({ u, isOwn, isLoading, confirmDeleteId, setConfirmDeleteId, handleDelete, handleResetPassword }: {
+type PendingAction = { id: string; kind: 'delete' | 'reset'; name: string } | null;
+
+function Actions({ u, isOwn, isLoading, onAsk }: {
   u: UsuarioItem;
   isOwn: boolean;
   isLoading: boolean;
-  confirmDeleteId: string | null;
-  setConfirmDeleteId: (id: string | null) => void;
-  handleDelete: (id: string) => void;
-  handleResetPassword: (id: string) => void;
+  onAsk: (a: NonNullable<PendingAction>) => void;
 }) {
   if (isOwn) return <span className="text-xs text-muted-foreground">Cuenta propia</span>;
-  if (confirmDeleteId === u.id) return (
-    <div className="flex items-center gap-1">
-      <span className="text-xs text-red-600 font-medium mr-1">¿Seguro?</span>
-      <button onClick={() => handleDelete(u.id)} disabled={isLoading} className="p-1 text-red-600 hover:text-red-800 disabled:opacity-50">
-        <Check className="h-4 w-4" />
-      </button>
-      <button onClick={() => setConfirmDeleteId(null)} className="p-1 text-muted-foreground hover:text-foreground">
-        <X className="h-4 w-4" />
-      </button>
-    </div>
-  );
   return (
     <div className="flex items-center gap-1">
-      <button onClick={() => handleResetPassword(u.id)} disabled={isLoading} className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50" title="Resetear contraseña">
+      <button
+        onClick={() => onAsk({ id: u.id, kind: 'reset', name: u.nombreEmpresa || u.ruc })}
+        disabled={isLoading}
+        aria-label={`Resetear contraseña de ${u.nombreEmpresa || u.ruc}`}
+        title="Resetear contraseña"
+        className="rounded p-3 text-muted-foreground hover:text-foreground hover:bg-muted disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-2 cursor-pointer"
+      >
         <RotateCcw className="h-4 w-4" />
       </button>
-      <button onClick={() => setConfirmDeleteId(u.id)} disabled={isLoading} className="p-1.5 rounded text-muted-foreground hover:text-red-600 hover:bg-red-50 disabled:opacity-50" title="Eliminar usuario">
+      <button
+        onClick={() => onAsk({ id: u.id, kind: 'delete', name: u.nombreEmpresa || u.ruc })}
+        disabled={isLoading}
+        aria-label={`Eliminar usuario ${u.nombreEmpresa || u.ruc}`}
+        title="Eliminar usuario"
+        className="rounded p-3 text-muted-foreground hover:text-destructive hover:bg-destructive/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-2 cursor-pointer"
+      >
         <Trash2 className="h-4 w-4" />
       </button>
     </div>
@@ -76,9 +83,23 @@ export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // `pending` se conserva mientras el diálogo anima su salida (el texto no parpadea).
+  const [pending, setPending] = useState<PendingAction>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const ask = (a: NonNullable<PendingAction>) => {
+    setPending(a);
+    setConfirmOpen(true);
+  };
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
+
+  // Panel lateral "Nuevo usuario"
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [newRuc, setNewRuc] = useState('');
+  const [newNombre, setNewNombre] = useState('');
+  const [newRole, setNewRole] = useState<'USUARIO' | 'ADMIN'>('USUARIO');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
 
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -109,8 +130,8 @@ export default function UsuariosPage() {
 
   const filteredUsuarios = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const from = dateFrom ? new Date(`${dateFrom}T00:00:00`) : null;
-    const to = dateTo ? new Date(`${dateTo}T23:59:59`) : null;
+    // «Último ingreso» se filtra por días de Lima, igual que en el Excel exportado.
+    const { gte: from, lt: to } = limaRange(dateFrom || null, dateTo || null);
 
     return usuarios.filter((u) => {
       if (term && !u.ruc.toLowerCase().includes(term) && !(u.nombreEmpresa || '').toLowerCase().includes(term)) {
@@ -121,22 +142,55 @@ export default function UsuariosPage() {
         if (!u.lastLoginAt) return false;
         const lastLogin = new Date(u.lastLoginAt);
         if (from && lastLogin < from) return false;
-        if (to && lastLogin > to) return false;
+        if (to && lastLogin >= to) return false;
       }
       return true;
     });
   }, [usuarios, search, roleFilter, dateFrom, dateTo]);
+
+  const fetchUsuarios = async () => {
+    const response = await apiClient.get('/api/auth/users');
+    setUsuarios(response.data);
+  };
+
+  const openSheet = () => {
+    setNewRuc('');
+    setNewNombre('');
+    setNewRole('USUARIO');
+    setCreateError('');
+    setSheetOpen(true);
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCreateError('');
+    setCreating(true);
+    try {
+      await apiClient.post('/api/auth/users', {
+        ruc: newRuc,
+        nombreEmpresa: newNombre.trim() || undefined,
+        role: newRole,
+      });
+      setSheetOpen(false);
+      toast.success('Usuario creado. Ingresa con la contraseña de proveedores.');
+      await fetchUsuarios();
+    } catch (err: any) {
+      setCreateError(err.response?.data?.message || 'Error al crear usuario');
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleDelete = async (id: string) => {
     setActionLoading(id);
     try {
       await apiClient.delete(`/api/auth/users/${id}`);
       setUsuarios((prev) => prev.filter((u) => u.id !== id));
-      setConfirmDeleteId(null);
+      toast.success('Usuario eliminado');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al eliminar usuario');
-      setConfirmDeleteId(null);
+      toast.error(err.response?.data?.message || 'Error al eliminar usuario');
     } finally {
+      setConfirmOpen(false);
       setActionLoading(null);
     }
   };
@@ -145,13 +199,16 @@ export default function UsuariosPage() {
     setActionLoading(id);
     try {
       await apiClient.put(`/api/auth/users/${id}/reset-password`);
-      setError('');
+      toast.success('Contraseña restablecida a la contraseña de proveedores. La persona puede cambiarla en Configuración.');
     } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al resetear contraseña');
+      toast.error(err.response?.data?.message || 'Error al resetear contraseña');
     } finally {
+      setConfirmOpen(false);
       setActionLoading(null);
     }
   };
+
+  const pendingName = pending?.name ?? 'este usuario';
 
   const handleExportExcel = async () => {
     setExporting(true);
@@ -165,8 +222,7 @@ export default function UsuariosPage() {
         },
         responseType: 'blob',
       });
-      const hoy = new Date();
-      const fileName = `usuarios_${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${hoy.getFullYear()}.xlsx`;
+      const fileName = `usuarios_${fileDateInLima()}.xlsx`;
       triggerDownload(response.data, fileName);
     } catch {
       toast.error('Error al descargar el Excel de usuarios');
@@ -177,32 +233,35 @@ export default function UsuariosPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-8">
-        <p className="text-muted-foreground">Cargando...</p>
-      </div>
+      <PageContainer size="xl" aria-busy="true">
+        <PageHeader title="Usuarios" />
+        <Card className="mt-5"><SkeletonRows rows={6} /></Card>
+      </PageContainer>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8">
-      <div className="flex items-center justify-between mb-5 sm:mb-6 gap-2 flex-wrap">
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Usuarios</h1>
-        <div className="flex items-center gap-2">
+    <PageContainer size="xl">
+      <PageHeader
+        className="mb-5 sm:mb-6"
+        title="Usuarios"
+        actions={
+          <>
           <Button
             onClick={handleExportExcel}
             disabled={exporting}
             variant="outline"
-            className="flex items-center gap-2 h-8 sm:h-9 text-xs sm:text-sm px-3 sm:px-4"
           >
             <Download className="h-4 w-4" />
-            <span>{exporting ? 'Descargando...' : 'Descargar Excel'}</span>
+            <span>{exporting ? 'Descargando...' : 'Exportar a Excel'}</span>
           </Button>
-          <Button onClick={() => router.push('/usuarios/nuevo')} className="flex items-center gap-2 h-8 sm:h-9 text-xs sm:text-sm px-3 sm:px-4">
+          <Button onClick={openSheet}>
             <UserPlus className="h-4 w-4" />
-            <span>Nuevo Usuario</span>
+            <span>Nuevo usuario</span>
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <Card className="mb-4">
         <CardContent className="pt-6">
@@ -216,7 +275,7 @@ export default function UsuariosPage() {
                 className="pl-9"
               />
             </div>
-            <Select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+            <Select aria-label="Filtrar por rol" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
               <option value="">Todos los roles</option>
               <option value="ADMIN">Administrador</option>
               <option value="USUARIO">Usuario</option>
@@ -233,7 +292,7 @@ export default function UsuariosPage() {
       </Card>
 
       {error && (
-        <div className="p-3 mb-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md font-medium">
+        <div className="p-3 mb-4 text-sm text-destructive bg-destructive/8 border border-destructive/25 rounded-md font-medium">
           {error}
         </div>
       )}
@@ -270,20 +329,20 @@ export default function UsuariosPage() {
                           <td className="py-3 px-2 font-mono">{u.ruc}</td>
                           <td className="py-3 px-2">{u.nombreEmpresa || '—'}</td>
                           <td className="py-3 px-2">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${u.role === 'ADMIN' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-700'}`}>
+                            <Badge variant={u.role === 'ADMIN' ? 'brand' : 'neutral'}>
                               {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
-                            </span>
+                            </Badge>
                           </td>
                           <td className="py-3 px-2">
-                            <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${u.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                            <Badge variant={u.isActive ? 'success' : 'destructive'}>
                               {u.isActive ? 'Activo' : 'Inactivo'}
-                            </span>
+                            </Badge>
                           </td>
-                          <td className="py-3 px-2 text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('es-PE')}</td>
+                          <td className="py-3 px-2 text-muted-foreground">{formatInstant(u.createdAt, 'date')}</td>
                           <td className="py-3 px-2 text-muted-foreground">{formatFechaHora(u.firstLoginAt)}</td>
                           <td className="py-3 px-2 text-muted-foreground">{formatFechaHora(u.lastLoginAt)}</td>
                           <td className="py-3 px-2">
-                            <Actions u={u} isOwn={isOwn} isLoading={isLoading} confirmDeleteId={confirmDeleteId} setConfirmDeleteId={setConfirmDeleteId} handleDelete={handleDelete} handleResetPassword={handleResetPassword} />
+                            <Actions u={u} isOwn={isOwn} isLoading={isLoading} onAsk={ask} />
                           </td>
                         </tr>
                       );
@@ -304,16 +363,16 @@ export default function UsuariosPage() {
                           <p className="font-medium text-sm truncate">{u.nombreEmpresa || '—'}</p>
                           <p className="text-xs font-mono text-muted-foreground">{u.ruc}</p>
                         </div>
-                        <Actions u={u} isOwn={isOwn} isLoading={isLoading} confirmDeleteId={confirmDeleteId} setConfirmDeleteId={setConfirmDeleteId} handleDelete={handleDelete} handleResetPassword={handleResetPassword} />
+                        <Actions u={u} isOwn={isOwn} isLoading={isLoading} onAsk={ask} />
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${u.role === 'ADMIN' ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-700'}`}>
+                        <Badge variant={u.role === 'ADMIN' ? 'brand' : 'neutral'}>
                           {u.role === 'ADMIN' ? 'Administrador' : 'Usuario'}
-                        </span>
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${u.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                        </Badge>
+                        <Badge variant={u.isActive ? 'success' : 'destructive'}>
                           {u.isActive ? 'Activo' : 'Inactivo'}
-                        </span>
-                        <span className="text-xs text-muted-foreground">{new Date(u.createdAt).toLocaleDateString('es-PE')}</span>
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">{formatInstant(u.createdAt, 'date')}</span>
                       </div>
                       <div className="text-xs text-muted-foreground space-y-0.5">
                         <p>Primer ingreso: {formatFechaHora(u.firstLoginAt)}</p>
@@ -327,6 +386,89 @@ export default function UsuariosPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        destructive={pending?.kind === 'delete'}
+        loading={actionLoading !== null}
+        title={pending?.kind === 'delete' ? '¿Eliminar usuario?' : '¿Resetear contraseña?'}
+        description={
+          pending?.kind === 'delete'
+            ? `Se eliminará a ${pendingName}. Esta acción no se puede deshacer.`
+            : `La contraseña de ${pendingName} volverá a la contraseña de proveedores y la actual dejará de funcionar. La persona podrá cambiarla en Configuración.`
+        }
+        confirmLabel={pending?.kind === 'delete' ? 'Eliminar' : 'Resetear'}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={() => {
+          if (!pending) return;
+          if (pending.kind === 'delete') handleDelete(pending.id);
+          else handleResetPassword(pending.id);
+        }}
+      />
+
+      <Sheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        dismissible={!creating}
+        title="Nuevo usuario"
+        description="Crea el acceso de una empresa proveedora."
+      >
+        <form onSubmit={handleCreate} className="mt-6 flex flex-1 flex-col gap-4">
+          {createError && (
+            <div role="alert" className="rounded-md border border-destructive/25 bg-destructive/8 p-3 text-sm font-medium text-destructive">
+              {createError}
+            </div>
+          )}
+          <div className="space-y-1.5">
+            <Label htmlFor="nuevo-ruc">RUC (11 dígitos)</Label>
+            <Input
+              id="nuevo-ruc"
+              value={newRuc}
+              onChange={(e) => setNewRuc(e.target.value.replace(/\D/g, ''))}
+              placeholder="20123456789"
+              maxLength={11}
+              inputMode="numeric"
+              required
+              className="font-mono"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nuevo-nombre">Nombre de la empresa</Label>
+            <Input id="nuevo-nombre" value={newNombre} onChange={(e) => setNewNombre(e.target.value)} placeholder="Empresa S.A.C." />
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Rol</p>
+            <div role="radiogroup" aria-label="Rol" className="flex gap-2">
+              {([['USUARIO', 'Usuario'], ['ADMIN', 'Administrador']] as const).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={newRole === value}
+                  onClick={() => setNewRole(value)}
+                  className={`h-10 flex-1 cursor-pointer rounded-lg border text-sm font-medium transition-colors ${
+                    newRole === value ? 'border-brand bg-secondary text-secondary-foreground' : 'border-input bg-card hover:bg-accent'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="rounded-lg bg-muted px-3.5 py-3 text-sm leading-relaxed text-muted-foreground">
+            La cuenta se crea con la contraseña de proveedores. La persona la cambia a su gusto en Configuración.
+          </p>
+          <div className="flex-1" />
+          <div className="flex gap-2">
+            <Button type="button" variant="outline" className="flex-1" onClick={() => setSheetOpen(false)} disabled={creating}>
+              Cancelar
+            </Button>
+            <Button type="submit" className="flex-1" disabled={creating || newRuc.length !== 11}>
+              {creating ? 'Creando...' : 'Crear usuario'}
+            </Button>
+          </div>
+        </form>
+      </Sheet>
+    </PageContainer>
   );
 }

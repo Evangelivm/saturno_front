@@ -23,9 +23,10 @@ const variantClasses = {
 
 const sizeClasses = {
   default: "h-10 px-4 py-2",
-  sm: "h-8 px-3 text-xs",
+  sm: "h-11 px-3 text-xs sm:h-8",
   lg: "h-11 px-6 text-base",
   icon: "h-10 w-10 shrink-0",
+  "icon-sm": "h-11 w-11 shrink-0 sm:h-8 sm:w-8",
 } as const
 
 export type ButtonVariant = keyof typeof variantClasses

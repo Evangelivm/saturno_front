@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sistema de Gestión de Comprobantes SUNAT",
+  title: { default: "Saturno Transporte — Comprobantes SUNAT", template: "%s · Saturno Transporte" },
   description: "Sistema para validar y gestionar comprobantes de pago con SUNAT",
 };
 

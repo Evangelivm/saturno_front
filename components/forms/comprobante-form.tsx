@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -9,13 +9,42 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { FileDropzone } from '@/components/upload/file-dropzone';
 import { ComprobanteFormSchema, type ComprobanteFormData } from '@/shared/schemas/comprobante.schema';
 import apiClient from '@/lib/api-client';
+import { useSunatStatusStore } from '@/lib/sunat-status-store';
+import { dmyToDateOnly, formatDateOnly } from '@/lib/dates';
 import { toast } from 'sonner';
 
 interface ComprobanteFormProps {
   onValidated: (formData: ComprobanteFormData) => void;
+  /** Avisa qué datos faltan o no son válidos (para la lista «Qué falta para enviar»). */
+  onMissingChange?: (missing: string[]) => void;
 }
 
-export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
+const FIELD_ORDER = ['numRuc', 'codComp', 'tipoFactura', 'numeroSerie', 'numero', 'fechaEmision', 'condicionPago', 'credito', 'numeroOrden', 'monto'];
+
+const FIELD_LABEL: Record<string, string> = {
+  numRuc: 'RUC (11 dígitos)',
+  numeroSerie: 'serie',
+  numero: 'número',
+  fechaEmision: 'fecha de emisión',
+  numeroOrden: 'orden de compra',
+  monto: 'monto válido',
+};
+
+/** DD/MM/YYYY (formato del schema y del OCR) → YYYY-MM-DD (input type="date"). */
+const toIsoDate = (v: string) => dmyToDateOnly(v) ?? '';
+/** YYYY-MM-DD → DD/MM/YYYY. */
+const fromIsoDate = (v: string) => formatDateOnly(v);
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  );
+}
+
+export function ComprobanteForm({ onValidated, onMissingChange }: ComprobanteFormProps) {
   const [formData, setFormData] = useState<ComprobanteFormData>({
     numRuc: '',
     codComp: '01',
@@ -32,6 +61,19 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [extracting, setExtracting] = useState(false);
   const [extracted, setExtracted] = useState(false);
+  const sunatCaido = useSunatStatusStore((s) => s.status === 'down');
+
+  // Datos que todavía faltan o no son válidos: con ellos se habilita (o no) «Validar con SUNAT».
+  const missing = useMemo(() => {
+    const result = ComprobanteFormSchema.safeParse(formData);
+    if (result.success) return [] as string[];
+    const keys = new Set(result.error.issues.map((i) => String(i.path[0])));
+    return FIELD_ORDER.filter((k) => keys.has(k) && FIELD_LABEL[k]).map((k) => FIELD_LABEL[k]);
+  }, [formData]);
+
+  useEffect(() => {
+    onMissingChange?.(missing);
+  }, [missing, onMissingChange]);
 
   const handleExtract = async (files: File[]) => {
     if (extracting) return;
@@ -73,10 +115,13 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    const value = name === 'fechaEmision' ? fromIsoDate(e.target.value) : e.target.value;
     setFormData(prev => ({
       ...prev,
       [name]: name === 'numero' || name === 'monto' ? (value ? parseFloat(value) : undefined) : value,
+      // Al pasar a CONTADO el plazo de crédito deja de aplicar.
+      ...(name === 'condicionPago' && value === 'CONTADO' ? { credito: undefined } : {}),
     }));
     // Limpiar error del campo
     if (errors[name]) {
@@ -103,10 +148,23 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
     setErrors({});
     setLoading(true);
 
-    try {
-      // Validar con Zod
-      const validatedData = ComprobanteFormSchema.parse(formData);
+    const parsed = ComprobanteFormSchema.safeParse(formData);
+    if (!parsed.success) {
+      const newErrors: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? '');
+        if (key && !newErrors[key]) newErrors[key] = issue.message;
+      }
+      setErrors(newErrors);
+      setLoading(false);
+      // Lleva el foco al primer campo con error, en el orden visual del formulario.
+      const first = FIELD_ORDER.find((k) => newErrors[k]);
+      if (first) document.getElementById(first)?.focus();
+      return;
+    }
+    const validatedData = parsed.data;
 
+    try {
       // Solo verifica en SUNAT — todavía no se guarda nada. El registro recién
       // se crea cuando el usuario adjunta los 4 archivos (ver UploadSection).
       const response = await apiClient.post('/api/comprobantes/validar-sunat', validatedData);
@@ -125,18 +183,7 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
       }
       onValidated(validatedData);
     } catch (error: any) {
-      if (error.errors) {
-        // Errores de validación de Zod
-        const newErrors: Record<string, string> = {};
-        error.errors.forEach((err: any) => {
-          if (err.path) {
-            newErrors[err.path[0]] = err.message;
-          }
-        });
-        setErrors(newErrors);
-      } else {
-        toast.error(error.response?.data?.message || 'Error al procesar la solicitud');
-      }
+      toast.error(error.response?.data?.message || 'Error al procesar la solicitud');
     } finally {
       setLoading(false);
     }
@@ -170,10 +217,13 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={!!errors.numRuc}
+                aria-describedby={errors.numRuc ? "numRuc-error" : undefined}
                 maxLength={11}
+                inputMode="numeric"
+                autoComplete="off"
                 placeholder="20123456789"
               />
-              {errors.numRuc && <p className="text-sm text-red-600">{errors.numRuc}</p>}
+              <FieldError id="numRuc-error" message={errors.numRuc} />
             </div>
 
             <div className="space-y-2">
@@ -192,7 +242,7 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 <option value="R1">Recibo por Honorarios (R1)</option>
                 <option value="R7">Nota de Crédito RHE (R7)</option>
               </Select>
-              {errors.codComp && <p className="text-sm text-red-600">{errors.codComp}</p>}
+              <FieldError id="codComp-error" message={errors.codComp} />
             </div>
 
             <div className="space-y-2">
@@ -209,7 +259,7 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 <option value="ALQUILER">Alquiler</option>
                 <option value="SERVICIO_SIN_GUIA">Servicio (sin guía)</option>
               </Select>
-              {errors.tipoFactura && <p className="text-sm text-red-600">{errors.tipoFactura}</p>}
+              <FieldError id="tipoFactura-error" message={errors.tipoFactura} />
             </div>
 
             <div className="space-y-2">
@@ -221,10 +271,11 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={!!errors.numeroSerie}
+                aria-describedby={errors.numeroSerie ? "numeroSerie-error" : undefined}
                 maxLength={4}
                 placeholder="F001"
               />
-              {errors.numeroSerie && <p className="text-sm text-red-600">{errors.numeroSerie}</p>}
+              <FieldError id="numeroSerie-error" message={errors.numeroSerie} />
             </div>
 
             <div className="space-y-2">
@@ -237,9 +288,10 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={!!errors.numero}
+                aria-describedby={errors.numero ? "numero-error" : undefined}
                 placeholder="1234"
               />
-              {errors.numero && <p className="text-sm text-red-600">{errors.numero}</p>}
+              <FieldError id="numero-error" message={errors.numero} />
             </div>
 
             <div className="space-y-2">
@@ -247,13 +299,14 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
               <Input
                 id="fechaEmision"
                 name="fechaEmision"
-                value={formData.fechaEmision}
+                type="date"
+                value={toIsoDate(formData.fechaEmision)}
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={!!errors.fechaEmision}
-                placeholder="DD/MM/YYYY"
+                aria-describedby={errors.fechaEmision ? "fechaEmision-error" : undefined}
               />
-              {errors.fechaEmision && <p className="text-sm text-red-600">{errors.fechaEmision}</p>}
+              <FieldError id="fechaEmision-error" message={errors.fechaEmision} />
             </div>
 
             <div className="space-y-2">
@@ -267,7 +320,7 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 <option value="CONTADO">Contado</option>
                 <option value="CREDITO">Crédito</option>
               </Select>
-              {errors.condicionPago && <p className="text-sm text-red-600">{errors.condicionPago}</p>}
+              <FieldError id="condicionPago-error" message={errors.condicionPago} />
             </div>
 
             <div className="space-y-2">
@@ -275,6 +328,7 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
               <Select
                 id="credito"
                 name="credito"
+                disabled={formData.condicionPago !== 'CREDITO'}
                 value={formData.credito ?? ''}
                 onChange={handleChange}
               >
@@ -285,7 +339,7 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 <option value="45">45 días</option>
                 <option value="90">90 días</option>
               </Select>
-              {errors.credito && <p className="text-sm text-red-600">{errors.credito}</p>}
+              <FieldError id="credito-error" message={errors.credito} />
             </div>
 
             <div className="space-y-2">
@@ -297,10 +351,11 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={!!errors.numeroOrden}
+                aria-describedby={errors.numeroOrden ? "numeroOrden-error" : undefined}
                 placeholder="OC-2025-001"
                 maxLength={50}
               />
-              {errors.numeroOrden && <p className="text-sm text-red-600">{errors.numeroOrden}</p>}
+              <FieldError id="numeroOrden-error" message={errors.numeroOrden} />
             </div>
 
             <div className="space-y-2">
@@ -314,15 +369,30 @@ export function ComprobanteForm({ onValidated }: ComprobanteFormProps) {
                 onChange={handleChange}
                 onBlur={handleBlur}
                 error={!!errors.monto}
+                aria-describedby={errors.monto ? "monto-error" : undefined}
                 placeholder="150.00"
               />
-              {errors.monto && <p className="text-sm text-red-600">{errors.monto}</p>}
+              <FieldError id="monto-error" message={errors.monto} />
             </div>
           </div>
 
-          <Button id="tour-btn-validar" type="submit" size="lg" className="w-full" disabled={loading}>
-            {loading ? 'Validando...' : 'Validar Comprobante'}
+          <Button
+            id="tour-btn-validar"
+            type="submit"
+            size="lg"
+            className="w-full"
+            disabled={loading || missing.length > 0 || sunatCaido}
+            aria-describedby="validar-ayuda"
+          >
+            {loading ? 'Validando...' : 'Validar con SUNAT'}
           </Button>
+          <p id="validar-ayuda" role="status" className="text-center text-sm text-muted-foreground">
+            {sunatCaido
+              ? 'SUNAT no responde en este momento. No pierdes lo que escribiste: vuelve a intentarlo en unos minutos.'
+              : missing.length > 0
+                ? `Completa los datos para poder validar. Falta: ${missing.join(', ')}.`
+                : 'Todo listo para validar con SUNAT.'}
+          </p>
         </form>
       </CardContent>
     </Card>

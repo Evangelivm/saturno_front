@@ -3,7 +3,13 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/use-auth';
-import { Navbar } from '@/components/layout/navbar';
+import { AppSidebar } from '@/components/layout/app-sidebar';
+import { DownloadsTray } from '@/components/layout/downloads-tray';
+import { HelpButton } from '@/components/layout/help-button';
+
+// El asistente (ChatWidget) está deshabilitado hasta nuevo aviso. El componente y los
+// endpoints siguen en el código; para volver a activarlo basta montar
+// <ChatWidget key={user.id} /> aquí (import desde '@/components/chat/chat-widget').
 
 export default function DashboardLayout({
   children,
@@ -35,9 +41,11 @@ export default function DashboardLayout({
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main>{children}</main>
+    <div className="min-h-screen bg-background md:flex">
+      <AppSidebar />
+      <main className="min-w-0 flex-1">{children}</main>
+      <DownloadsTray />
+      <HelpButton />
     </div>
   );
 }

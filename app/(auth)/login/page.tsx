@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import Link from 'next/link';
+import { Label } from '@/components/ui/label';
+import { PasswordInput } from '@/components/ui/password-input';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,73 +25,100 @@ export default function LoginPage() {
     try {
       await login(ruc, password);
       router.push('/comprobantes');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Error al iniciar sesión');
+    } catch (err: unknown) {
+      const message = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      setError(message || 'Error al iniciar sesión');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted px-4">
-      <Card className="w-full max-w-md overflow-hidden">
-        <div className="h-1 w-full bg-brand" />
-        <CardHeader className="text-center">
-          <div className="flex justify-center mb-4">
-            <img src="/logo.svg" alt="Saturno Transporte" className="h-16 w-auto" />
-          </div>
-          <CardTitle>Iniciar Sesión</CardTitle>
-          <CardDescription>
-            Ingresa tu RUC y contraseña para acceder al sistema
-          </CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSubmit}>
-          <CardContent className="space-y-4">
+    <div className="flex min-h-screen items-center justify-center bg-muted px-4 py-10">
+      <div className="w-full max-w-4xl space-y-4">
+        <div className="grid overflow-hidden rounded-2xl border border-border bg-card shadow-sm md:grid-cols-2">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-5 p-8 sm:p-10">
+            <div className="flex flex-col items-center gap-1.5 text-center">
+              <Image
+                src="/logo.svg"
+                alt="Saturno Transportes"
+                width={157}
+                height={64}
+                priority
+                unoptimized
+                className="h-14 w-auto"
+              />
+              <h1 className="mt-3 text-2xl font-semibold tracking-tight">Bienvenido de nuevo</h1>
+              <p className="text-sm text-muted-foreground">Ingresa con el RUC de tu empresa</p>
+            </div>
+
             {error && (
-              <div className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md font-medium">
+              <div
+                role="alert"
+                className="rounded-md border border-destructive/25 bg-destructive/8 p-3 text-sm font-medium text-destructive"
+              >
                 {error}
               </div>
             )}
+
             <div className="space-y-2">
-              <label htmlFor="ruc" className="text-sm font-medium">
-                RUC
-              </label>
+              <Label htmlFor="ruc">RUC</Label>
               <Input
                 id="ruc"
                 type="text"
                 placeholder="20123456789"
                 value={ruc}
-                onChange={(e) => setRuc(e.target.value)}
+                onChange={(e) => setRuc(e.target.value.replace(/\D/g, ''))}
                 maxLength={11}
+                inputMode="numeric"
+                autoComplete="username"
+                autoFocus
                 required
+                className="font-mono"
               />
             </div>
             <div className="space-y-2">
-              <label htmlFor="password" className="text-sm font-medium">
-                Contraseña
-              </label>
-              <Input
+              <Label htmlFor="password">Contraseña</Label>
+              <PasswordInput
                 id="password"
-                type="password"
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
             </div>
-          </CardContent>
-          <CardFooter className="flex flex-col space-y-4">
+
             <Button type="submit" size="lg" className="w-full" disabled={loading}>
-              {loading ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+              {loading ? 'Iniciando sesión...' : 'Ingresar'}
             </Button>
-            <p className="text-sm text-center text-muted-foreground">
-              ¿No tienes cuenta?{' '}
-              <Link href="/register" className="text-brand font-semibold hover:underline">
-                Regístrate aquí
-              </Link>
-            </p>
-          </CardFooter>
-        </form>
-      </Card>
+          </form>
+
+          {/* Panel de marca. Para usar una foto de la flota: poner el archivo en public/ y
+              reemplazar este contenido por un <Image fill className="object-cover" />. */}
+          <div className="relative hidden min-h-[360px] flex-col justify-between overflow-hidden bg-[#14181E] p-10 md:flex">
+            <Image
+              src="/logo-oscuro.svg"
+              alt=""
+              width={157}
+              height={64}
+              unoptimized
+              className="h-auto w-40"
+            />
+            <div>
+              <p className="text-2xl font-semibold leading-snug text-white">
+                Tus comprobantes y guías, validados y ordenados en un solo lugar.
+              </p>
+              <p className="mt-3 text-sm text-[#C9CFD6]">
+                Sube, consulta y descarga los documentos de tus servicios con Saturno.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p className="text-center text-sm text-muted-foreground">
+          ¿Sin cuenta o sin contraseña? Las cuentas las crea y restablece Saturno: pídelo a tu contacto.
+        </p>
+      </div>
     </div>
   );
 }
